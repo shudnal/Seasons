@@ -1860,7 +1860,7 @@ namespace Seasons
         }
 
         // Used to force global cache rebuild after mod changes
-        const string globalRevision = "1.7.0";
+        const string globalRevision = "1.7.1";
 
         public static uint GetRevision()
         {
