@@ -50,13 +50,15 @@ namespace Seasons
         private const string TexturesDirectory = "textures";
         private const string PropertiesFile = "properties.json";
         private const string OriginalPostfix = ".orig.png";
+        private const string CurrentGenerationFile = "current";
+        private const string GenerationPrefix = "generation-";
 
         public readonly uint revision;
         public readonly Dictionary<string, PrefabController> controllers;
         public readonly Dictionary<int, TextureData> textures;
 
         private readonly bool m_json;
-        private string m_directory;
+        private readonly string m_directory;
         private readonly Dictionary<int, MaskBlock> m_masks = new Dictionary<int, MaskBlock>();
 
         private CachedData(uint revision, bool json, string directory,
@@ -70,6 +72,23 @@ namespace Seasons
         }
 
         internal static string CacheDirectory(uint revision) => Path.Combine(cacheDirectory, revision.ToString());
+
+        private static bool IsGenerationName(string name) =>
+            name.StartsWith(GenerationPrefix, StringComparison.Ordinal) &&
+            Guid.TryParseExact(name.Substring(GenerationPrefix.Length), "N", out _);
+
+        private static string CurrentDirectory(uint revision)
+        {
+            string root = CacheDirectory(revision);
+            string marker = Path.Combine(root, CurrentGenerationFile);
+            if (!File.Exists(marker))
+                return null;
+
+            string generation = File.ReadAllText(marker).Trim();
+            if (!IsGenerationName(generation))
+                throw new InvalidDataException("Invalid Seasons cache generation marker.");
+            return Path.Combine(root, generation);
+        }
         private static string SeasonPath(string directory, Season season) => Path.Combine(directory, season + ".dat");
         private static string TexturePath(string directory, int id) => Path.Combine(directory, TexturesDirectory, id.ToString());
         public static string SeasonFileName(Season season, int variant) => $"{season}_{variant + 1}.png";
@@ -130,7 +149,10 @@ namespace Seasons
 
         internal static CachedData Open(uint revision, CacheFormat format, string directory = null)
         {
-            directory ??= CacheDirectory(revision);
+            directory ??= CurrentDirectory(revision);
+            if (directory == null)
+                return null;
+
             bool json = format == CacheFormat.Json;
             Metadata metadata;
             if (json)
@@ -305,7 +327,9 @@ namespace Seasons
                 m_format = format;
                 m_binary = format != CacheFormat.Json;
                 WritesJson = format != CacheFormat.Binary;
-                m_temp = Path.Combine(cacheDirectory, "temp", revision + "-" + Guid.NewGuid().ToString("N"));
+                // Build in a private generation directory. Publication only changes
+                // the marker, never renames or deletes the revision directory.
+                m_temp = Path.Combine(CacheDirectory(revision), GenerationPrefix + Guid.NewGuid().ToString("N"));
                 try
                 {
                     Directory.CreateDirectory(m_temp);
@@ -439,29 +463,42 @@ namespace Seasons
                 return cache;
             }
 
-            internal void Publish(CachedData cache)
+            internal void Publish()
             {
-                string destination = CacheDirectory(m_revision);
-                string backup = m_temp + "-previous";
-                bool replaced = Directory.Exists(destination);
-                if (replaced)
-                    Directory.Move(destination, backup);
+                string marker = Path.Combine(CacheDirectory(m_revision), CurrentGenerationFile);
+                string temporaryMarker = Path.Combine(m_temp, CurrentGenerationFile + ".tmp");
+                File.WriteAllText(temporaryMarker, Path.GetFileName(m_temp));
+                if (File.Exists(marker))
+                    File.Replace(temporaryMarker, marker, null);
+                else
+                    File.Move(temporaryMarker, marker);
+                m_published = true;
+            }
+
+            private void RemoveOldGenerations()
+            {
+                // Publication is complete and the old appearance has been retired.
+                // A directory held open by Explorer may remain until the next rebuild.
                 try
                 {
-                    Directory.Move(m_temp, destination);
-                }
-                catch
-                {
-                    if (replaced)
-                        Directory.Move(backup, destination);
-                    throw;
-                }
+                    string root = CacheDirectory(m_revision);
+                    string active = Path.GetFileName(m_temp);
+                    if (File.ReadAllText(Path.Combine(root, CurrentGenerationFile)).Trim() != active)
+                        return;
 
-                cache.m_directory = destination;
-                m_published = true;
-                if (replaced)
-                    try { Directory.Delete(backup, true); }
-                    catch (Exception error) { LogWarning($"Unable to remove previous Seasons cache: {error.Message}"); }
+                    foreach (string directory in Directory.GetDirectories(root, GenerationPrefix + "*"))
+                    {
+                        string name = Path.GetFileName(directory);
+                        if (name == active || !IsGenerationName(name))
+                            continue;
+                        try { Directory.Delete(directory, true); }
+                        catch (Exception error) { LogWarning($"Unable to remove previous Seasons cache: {error.Message}"); }
+                    }
+                }
+                catch (Exception error)
+                {
+                    LogWarning($"Unable to clean previous Seasons cache generations: {error.Message}");
+                }
             }
 
             public void Dispose()
@@ -475,7 +512,9 @@ namespace Seasons
                 try { CloseStreams(); }
                 finally
                 {
-                    if (!m_published && Directory.Exists(m_temp))
+                    if (m_published)
+                        RemoveOldGenerations();
+                    else if (Directory.Exists(m_temp))
                         try { Directory.Delete(m_temp, true); }
                         catch (Exception error) { LogWarning($"Unable to remove incomplete Seasons cache: {error.Message}"); }
                 }

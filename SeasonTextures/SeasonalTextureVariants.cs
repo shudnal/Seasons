@@ -427,7 +427,7 @@ namespace Seasons
 
                                 try
                                 {
-                                    result.Writer?.Publish(result.Cache);
+                                    result.Writer?.Publish();
                                     CommitAppearance(result.Cache, season, load.Textures, initial);
                                     committed = true;
                                 }

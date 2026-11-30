@@ -1860,7 +1860,7 @@ namespace Seasons
         }
 
         // Used to force global cache rebuild after mod changes
-        const string globalRevision = "1.7.1";
+        const string globalRevision = "1.7.2";
 
         public static uint GetRevision()
         {
@@ -2107,7 +2107,12 @@ namespace Seasons
             if (yggdrasilBranch == null)
                 yield break;
 
-            yggdrasilBranch.gameObject.GetMeshRenderers().Do(renderer => CacheMaterials(renderer, prefabName, isPlant: true));
+            PrefabVariantController.PrefabVariant branchVariant = null;
+            if (PrefabVariantController.instance)
+                PrefabVariantController.instance.m_prefabVariants.TryGetValue(yggdrasilBranch.gameObject, out branchVariant);
+
+            yggdrasilBranch.gameObject.GetMeshRenderers().Do(renderer =>
+                CacheMaterials(renderer, prefabName, isPlant: true, sourceVariant: branchVariant));
 
             LogPrefabController(prefabName);
 
@@ -2237,9 +2242,10 @@ namespace Seasons
             while (foundNewClutters);
         }
 
-        private static void CacheMaterials(Renderer renderer, string prefabName, int lodLevel = -1, bool isSingleRenderer = false, bool isLodInHierarchy = false, bool isPlant = false)
+        private static void CacheMaterials(Renderer renderer, string prefabName, int lodLevel = -1, bool isSingleRenderer = false, bool isLodInHierarchy = false, bool isPlant = false,
+            PrefabVariantController.PrefabVariant sourceVariant = null)
         {
-            Material[] materials = ClutterVariantController.GetCacheSourceMaterials(renderer);
+            Material[] materials = sourceVariant?.GetCacheSourceMaterials(renderer) ?? ClutterVariantController.GetCacheSourceMaterials(renderer);
             if (materials.Length == 0 || materials[0] == null || materials[0].shader == null)
                 return;
 

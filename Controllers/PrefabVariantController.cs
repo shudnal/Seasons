@@ -137,6 +137,11 @@ namespace Seasons
                 return matches && texture.TryGetRecolor(out mask, palette);
             }
 
+            internal bool OwnsMaterial(Material material) =>
+                seasonalMaterials.Contains(material) ||
+                (material && m_generatedAutumnMaterials != null && m_generatedAutumnMaterials.Contains(material)) ||
+                (m_mosslessMaterial && material == m_mosslessMaterial);
+
             public void RevertSharedMaterial(Renderer renderer, int materialIndex) =>
                 ApplyCoveredMaterial(renderer, materialIndex, hideMoss: false);
 
@@ -151,10 +156,7 @@ namespace Seasons
                     return;
 
                 Material assigned = current[materialIndex];
-                if (!seasonalMaterials.Contains(assigned) &&
-                    !(assigned && m_generatedAutumnMaterials != null && m_generatedAutumnMaterials.Contains(assigned)) &&
-                    !(m_mosslessMaterial && assigned == m_mosslessMaterial) &&
-                    !(hideMoss && assigned == m_originalMaterial))
+                if (!OwnsMaterial(assigned) && !(hideMoss && assigned == m_originalMaterial))
                     return;
 
                 Material material = m_originalMaterial;
@@ -487,6 +489,18 @@ namespace Seasons
                     instance.m_pieceControllers.Remove(m_wnt);
 
                 instance.m_prefabVariants.Remove(m_gameObject);
+            }
+
+            // The cache generator reads the live Yggdrasil branch. Use the
+            // original materials without changing its current appearance.
+            internal Material[] GetCacheSourceMaterials(Renderer renderer)
+            {
+                Material[] materials = renderer.sharedMaterials;
+                if (m_materialVariants.TryGetValue(renderer, out var bindings))
+                    foreach (var binding in bindings)
+                        if (binding.Key < materials.Length && binding.Value.OwnsMaterial(materials[binding.Key]))
+                            materials[binding.Key] = binding.Value.m_originalMaterial;
+                return materials;
             }
 
             public Material GetOriginalMaterial(Renderer renderer, Material material)
@@ -1027,6 +1041,7 @@ namespace Seasons
                 instance.AddControllerTo(nview.gameObject);
             }
 
+            AddControllerToPrefabs();
             UpdatePrefabColors();
         }
 
