@@ -2225,7 +2225,7 @@ namespace Seasons
                     }
 
                     if (prefab.TryGetComponent(out InstanceRenderer irenderer))
-                        CacheMaterials(new Material[1] { irenderer.m_material }, prefabName, irenderer.name, irenderer.GetType().Name, irenderer.transform.GetPath());
+                        CacheMaterials(new Material[1] { ClutterVariantController.GetCacheSourceMaterial(irenderer) }, prefabName, irenderer.name, irenderer.GetType().Name, irenderer.transform.GetPath());
                     else
                         prefab.GetMeshRenderers().Do(renderer => CacheMaterials(renderer, prefabName));
 
@@ -2239,10 +2239,11 @@ namespace Seasons
 
         private static void CacheMaterials(Renderer renderer, string prefabName, int lodLevel = -1, bool isSingleRenderer = false, bool isLodInHierarchy = false, bool isPlant = false)
         {
-            if (renderer.sharedMaterial == null || renderer.sharedMaterial.shader == null)
+            Material[] materials = ClutterVariantController.GetCacheSourceMaterials(renderer);
+            if (materials.Length == 0 || materials[0] == null || materials[0].shader == null)
                 return;
 
-            CacheMaterials(renderer.sharedMaterials, prefabName, renderer.name, renderer.GetType().Name, renderer.transform.GetPath(), lodLevel, isSingleRenderer, isLodInHierarchy, isPlant);
+            CacheMaterials(materials, prefabName, renderer.name, renderer.GetType().Name, renderer.transform.GetPath(), lodLevel, isSingleRenderer, isLodInHierarchy, isPlant);
         }
 
         private static void CacheMaterials(Material[] materials, string prefabName, string rendererName, string rendererType, string transformPath, int lodLevel = -1, bool isSingleRenderer = false, bool isLodInHierarchy = false, bool isPlant = false)

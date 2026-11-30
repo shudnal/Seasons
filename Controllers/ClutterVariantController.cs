@@ -46,7 +46,9 @@ namespace Seasons
         private readonly Dictionary<Material, int> m_materialVariantOffset = new Dictionary<Material, int>();
 
         private readonly Dictionary<Material, Dictionary<string, Color>> m_originalColors = new Dictionary<Material, Dictionary<string, Color>>();
-        private readonly Dictionary<Tuple<Material, CachedMaterial, string>, Material> m_contextMaterials = new Dictionary<Tuple<Material, CachedMaterial, string>, Material>();
+        // Keep the material identity stable across cache generations. External
+        // grass renderers may retain these materials until the world is unloaded.
+        private readonly Dictionary<Tuple<Material, string, string>, Material> m_contextMaterials = new Dictionary<Tuple<Material, string, string>, Material>();
         private readonly Dictionary<InstanceRenderer, Tuple<Material, Material>> m_instanceMaterials = new Dictionary<InstanceRenderer, Tuple<Material, Material>>();
         private readonly Dictionary<Renderer, Tuple<Material[], Material[]>> m_rendererMaterials = new Dictionary<Renderer, Tuple<Material[], Material[]>>();
         private ClutterSystem m_clutterSystem;
@@ -193,9 +195,9 @@ namespace Seasons
                 m_instance = null;
         }
 
-        private Material GetContextMaterial(Material original, CachedMaterial context, string prefabName)
+        private Material GetContextMaterial(Material original, string rendererPath, string prefabName)
         {
-            var key = Tuple.Create(original, context, prefabName);
+            var key = Tuple.Create(original, rendererPath, prefabName);
             if (!m_contextMaterials.TryGetValue(key, out Material material))
                 m_contextMaterials[key] = material = new Material(original) { name = original.name };
             return material;
@@ -238,6 +240,28 @@ namespace Seasons
             return changed;
         }
 
+        // Generation must read original textures and colors without replacing
+        // materials on live grass prefabs while the previous cache is in use.
+        internal static Material GetCacheSourceMaterial(InstanceRenderer renderer)
+        {
+            Material material = renderer.m_material;
+            if (Instance && Instance.m_instanceMaterials.TryGetValue(renderer, out var binding) && material == binding.Item2)
+                return binding.Item1;
+
+            return material;
+        }
+
+        internal static Material[] GetCacheSourceMaterials(Renderer renderer)
+        {
+            Material[] materials = renderer.sharedMaterials;
+            if (Instance && Instance.m_rendererMaterials.TryGetValue(renderer, out var binding))
+                for (int i = 0; i < materials.Length && i < binding.Item1.Length; i++)
+                    if (materials[i] == binding.Item2[i])
+                        materials[i] = binding.Item1[i];
+
+            return materials;
+        }
+
         private static bool SetTextureIfChanged(Material material, string property, Texture value)
         {
             if (material.GetTexture(property) == value)
@@ -276,7 +300,7 @@ namespace Seasons
             if (cachedMaterial.shaderName != renderer.m_material.shader.name)
                 return;
 
-            Material material = GetContextMaterial(renderer.m_material, cachedMaterial, prefab.name);
+            Material material = GetContextMaterial(renderer.m_material, path, prefab.name);
             m_instanceMaterials.Add(renderer, Tuple.Create(renderer.m_material, material));
             if (m_materialVariantOffset.ContainsKey(material))
                 return;
@@ -374,7 +398,7 @@ namespace Seasons
                     binding = Tuple.Create(originals, (Material[])originals.Clone());
                     m_rendererMaterials.Add(renderer, binding);
                 }
-                material = GetContextMaterial(material, cachedMaterial, prefabName);
+                material = GetContextMaterial(material, path, prefabName);
                 binding.Item2[i] = material;
                 if (m_materialVariantOffset.ContainsKey(material))
                     continue;
@@ -792,17 +816,39 @@ namespace Seasons
 
         public static void Reinitialize()
         {
-            if (Instance != null)
-            {
-                Instance.enabled = false;
-                Destroy(Instance);
-            }
-
-            m_instance = null;
-
             LogInfo("Reinitializing clutter colors");
 
-            Initialize();
+            if (!Instance)
+            {
+                Initialize();
+                return;
+            }
+
+            if (Instance.m_started)
+                Instance.RebindCache();
+        }
+
+        private void RebindCache()
+        {
+            // Restore the old bindings while their original textures are still
+            // available. Keep the owned materials alive for the GPU grass worker,
+            // including materials that the new cache no longer controls.
+            RevertColors(rebuildGrass: false);
+
+            m_materialVariants.Clear();
+            m_colorVariants.Clear();
+            m_materialVariantOffset.Clear();
+            m_originalColors.Clear();
+            m_instanceMaterials.Clear();
+            m_rendererMaterials.Clear();
+            m_clutterDefaults.Clear();
+            m_registeredClutterPrefabs.Clear();
+
+            foreach (Clutter clutter in m_clutterSystem.m_clutter)
+                CaptureClutter(clutter);
+
+            UpdateColors(rebuildGrass: false);
+            m_clutterSystem.ClearAll();
         }
 
         [HarmonyPatch(typeof(ClutterSystem), nameof(ClutterSystem.Awake))]
