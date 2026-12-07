@@ -310,6 +310,7 @@ namespace Seasons
                 public Color m_sunColorMorning;
                 public Color m_sunColorDay;
                 public Color m_sunColorEvening;
+                public Color m_ambientOcclusionColor;
 
                 public float m_lightIntensityDay;
                 public float m_lightIntensityNight;
@@ -346,6 +347,8 @@ namespace Seasons
                 state.m_sunColorEvening = env.m_sunColorEvening;
                 state.m_fogColorEvening = env.m_fogColorEvening;
                 state.m_fogColorSunEvening = env.m_fogColorSunEvening;
+
+                state.m_ambientOcclusionColor = env.m_ambientOcclusionColor;
 
                 state.m_lightIntensityDay = env.m_lightIntensityDay;
                 state.m_lightIntensityNight = env.m_lightIntensityNight;
@@ -388,9 +391,13 @@ namespace Seasons
             private static void ChangeLightState(EnvSetup env)
             {
 
-                SeasonLightings.SeasonLightingSettings lightingSettings = SeasonState.seasonLightings.GetSeasonLighting(seasonState.GetCurrentSeason());
+                Season season = seasonState.GetCurrentSeason();
+                bool indoors = Player.m_localPlayer != null && Player.m_localPlayer.InInterior();
+                SeasonLightings.SeasonLightingSettings lightingSettings = SeasonState.seasonLightings.GetSeasonLighting(season);
 
-                ChangeEnvColor(env, lightingSettings, indoors: Player.m_localPlayer != null && Player.m_localPlayer.InInterior());
+                ChangeEnvColor(env, lightingSettings, indoors);
+                if (season == Season.Winter && !indoors)
+                    env.m_ambientOcclusionColor = winterAmbientOcclusionColor.Value;
             }
 
             private static void ResetLightState(EnvSetup env, LightState state)
@@ -417,6 +424,8 @@ namespace Seasons
                 env.m_fogDensityMorning = state.m_fogDensityMorning;
                 env.m_fogDensityDay = state.m_fogDensityDay;
                 env.m_fogDensityEvening = state.m_fogDensityEvening;
+
+                env.m_ambientOcclusionColor = state.m_ambientOcclusionColor;
 
                 env.m_lightIntensityDay = state.m_lightIntensityDay;
                 env.m_lightIntensityNight = state.m_lightIntensityNight;

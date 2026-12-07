@@ -45,6 +45,7 @@ namespace Seasons
         public static ConfigEntry<bool> logControllersTime;
         public static ConfigEntry<bool> plainsSwampBorderFix;
         public static ConfigEntry<bool> hideStoneFenceMossUnderRoof;
+        public static ConfigEntry<Color> winterAmbientOcclusionColor;
         public static ConfigEntry<bool> frozenKarvePositionFix;
         public static ConfigEntry<float> lastDayTerrainFactor;
         public static ConfigEntry<float> firstDayTerrainFactor;
@@ -1012,6 +1013,7 @@ namespace Seasons
             logControllersTime = clientConfig("Test", "Log prefab caching time", defaultValue: false, "Log elapsed time of prefabs caching process in descending order");
             plainsSwampBorderFix = clientConfig("Test", "Plains Swamp border fix", defaultValue: true, "Fix clipping into ground on Plains - Swamp border");
             hideStoneFenceMossUnderRoof = clientConfig("Test", "Hide stone fence moss under roof", defaultValue: true, "Hide moss on stone fences under a roof.");
+            winterAmbientOcclusionColor = clientConfig("Test", "Winter ambient occlusion color", defaultValue: new Color(16f / 255f, 28f / 255f, 40f / 255f, 1f), "Override the ambient occlusion color outdoors in winter when seasonal lighting is enabled.");
             frozenKarvePositionFix = serverConfig("Test", "Fix position for frozen Karve", defaultValue: false, "Make Karve storage always available if frozen. If Karve is below certain level it will be pushed to the surface.");
             lastDayTerrainFactor = clientConfig("Test", "Last day terrain factor", defaultValue: 0.0f, "Last day");
             firstDayTerrainFactor = clientConfig("Test", "First day terrain factor", defaultValue: 0.0f, "First day");
