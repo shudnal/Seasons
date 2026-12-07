@@ -981,6 +981,12 @@ namespace Seasons
             }
         }
 
+        // The geographic Deep North boundary includes water classified as Ocean.
+        private static bool IsOutsideSeasonalIceArea(Vector3 point) =>
+            IsBeyondWorldEdge(point, 100f) ||
+            WorldGenerator.IsAshlands(point.x, point.z) ||
+            WorldGenerator.IsDeepnorth(point.x, point.z);
+
         private static CandidateResult PlaceCandidateWithRandom(ZoneWork current)
         {
             if (ZNetView.m_ghostInit || creatingFloe != null)
@@ -991,7 +997,7 @@ namespace Seasons
             float halfZone = world.m_zoneSize / 2f;
             Vector3 p = new Vector3(UnityEngine.Random.Range(center.x - halfZone, center.x + halfZone), 0f,
                 UnityEngine.Random.Range(center.z - halfZone, center.z + halfZone));
-            if (IsBeyondWorldEdge(p, 100f) || InsidePlacementClearArea(p) ||
+            if (IsOutsideSeasonalIceArea(p) || InsidePlacementClearArea(p) ||
                 (s_iceFloe.m_blockCheck && world.IsBlocked(p)))
                 return CandidateResult.Skipped;
             world.GetGroundData(ref p, out _, out Heightmap.Biome biome, out Heightmap.BiomeArea biomeArea, out Heightmap hmap);
@@ -1087,7 +1093,7 @@ namespace Seasons
             float halfZone = world.m_zoneSize / 2f - veg.m_groupRadius;
             Vector3 p = new Vector3(UnityEngine.Random.Range(center.x - halfZone, center.x + halfZone), 0f,
                 UnityEngine.Random.Range(center.z - halfZone, center.z + halfZone));
-            if (IsBeyondWorldEdge(p, 100f) || InsidePlacementClearArea(p, shore: true) ||
+            if (IsOutsideSeasonalIceArea(p) || InsidePlacementClearArea(p, shore: true) ||
                 (veg.m_blockCheck && world.IsBlocked(p)))
                 return CandidateResult.Skipped;
 
