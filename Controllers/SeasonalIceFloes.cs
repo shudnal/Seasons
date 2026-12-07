@@ -204,7 +204,7 @@ namespace Seasons
 
         private static bool ShorePlacementSeason()
         {
-            if (!SeasonState.IsActive || !enableInlandShoreIce.Value || IsWaterSurfaceFrozen() ||
+            if (!SeasonState.IsActive || !enableInlandShoreIce.Value || seasonState.GetSeasonalWaterSurfaceFreezeStatus() == 1f ||
                 seasonState.GetCurrentSeason() != Season.Winter)
                 return false;
             int day = seasonState.GetCurrentDay();
@@ -983,7 +983,7 @@ namespace Seasons
 
         // The geographic Deep North boundary includes water classified as Ocean.
         private static bool IsOutsideSeasonalIceArea(Vector3 point) =>
-            IsBeyondWorldEdge(point, 100f) ||
+            IsBeyondWorldEdge(point, FrozenWaterEdgeOffset) ||
             WorldGenerator.IsAshlands(point.x, point.z) ||
             WorldGenerator.IsDeepnorth(point.x, point.z);
 

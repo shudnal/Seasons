@@ -281,9 +281,11 @@ namespace Seasons
         private static readonly List<Heightmap> s_protectedHeightmaps = new List<Heightmap>();
         private static readonly List<Heightmap> s_tempHeightmaps = new List<Heightmap>();
 
+        public const float FrozenWaterEdgeOffset = 100f;
+
         public static bool IsWaterSurfaceFrozen() => s_freezeStatus == 1f;
         
-        public static bool IsTimeForIceFloes() => enableIceFloes.Value && !IsWaterSurfaceFrozen() && seasonState.GetCurrentSeason() == Season.Winter && (int)iceFloesInWinterDays.Value.x <= seasonState.GetCurrentDay() && seasonState.GetCurrentDay() <= (int)iceFloesInWinterDays.Value.y;
+        public static bool IsTimeForIceFloes() => enableIceFloes.Value && seasonState.GetSeasonalWaterSurfaceFreezeStatus() != 1f && seasonState.GetCurrentSeason() == Season.Winter && (int)iceFloesInWinterDays.Value.x <= seasonState.GetCurrentDay() && seasonState.GetCurrentDay() <= (int)iceFloesInWinterDays.Value.y;
 
         public static bool IsTimeToDecultivateGround() => cultivatedGroundTurnsIntoDirtInWinter.Value && seasonState.GetCurrentSeason() == Season.Winter;
 
@@ -2107,7 +2109,12 @@ namespace Seasons
             if (Player.m_localPlayer != __instance)
                 return;
 
-            s_waterEdgeLocalPlayerState = IsBeyondWorldEdge(__instance.transform.position);
+            bool outside = IsBeyondWorldEdge(__instance.transform.position, FrozenWaterEdgeOffset);
+            if (s_waterEdgeLocalPlayerState != outside)
+            {
+                s_waterEdgeLocalPlayerState = outside;
+                UpdateWaterState();
+            }
         }
     }
 
@@ -2122,7 +2129,7 @@ namespace Seasons
             if (__instance.IsDead())
                 return;
 
-            if (s_waterEdgeLocalPlayerState != (s_waterEdgeLocalPlayerState = IsBeyondWorldEdge(__instance.transform.position)))
+            if (s_waterEdgeLocalPlayerState != (s_waterEdgeLocalPlayerState = IsBeyondWorldEdge(__instance.transform.position, FrozenWaterEdgeOffset)))
                 UpdateWaterState(); 
         }
     }
