@@ -753,8 +753,8 @@ namespace Seasons
                 new ConfigDescription("Inclusive winter-day range for seasonal floes. Outside this interval the server removes them.", new SeasonalIceFloeSettings.WinterDayRange()));
             enableInlandShoreIce = serverConfig("Season - Winter ocean", "Enable inland shore ice in winter", defaultValue: true,
                 "Place seasonal shore ice on calm inland water. Native Deep North ice is unchanged.");
-            inlandShoreIceInWinterDays = serverConfig("Season - Winter ocean", "Fill inland water with shore ice at given days from to", defaultValue: new Vector2(2f, 10f),
-                new ConfigDescription("Inclusive winter-day range for inland shore ice. Shore ice is removed when water freezes completely or the interval ends.", new SeasonalIceFloeSettings.WinterDayRange(new Vector2(2f, 10f))));
+            inlandShoreIceInWinterDays = serverConfig("Season - Winter ocean", "Fill inland water with shore ice at given days from to", defaultValue: new Vector2(3f, 10f),
+                new ConfigDescription("Inclusive winter-day range for inland shore ice. Shore ice is removed when water freezes completely or the interval ends.", new SeasonalIceFloeSettings.WinterDayRange(new Vector2(3f, 10f))));
             iceFloesHealth = serverConfig("Season - Winter ocean", "Health of ice floes", defaultValue: 20f,
                 new ConfigDescription("Base health scaled by floe volume and world level during spawning. Existing floes require respawning to change health.", new SeasonalIceFloeSettings.HealthRange()));
             SeasonalIceFloeSettings.Initialize(Config);

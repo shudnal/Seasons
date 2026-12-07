@@ -21,7 +21,7 @@ namespace Seasons
         private const string ShoreIceName = "IceShore_1";
         private static readonly int shoreIcePrefab = ShoreIceName.GetStableHashCode();
         private static readonly List<ZoneSystem.ZoneVegetation> shoreVegetation = new List<ZoneSystem.ZoneVegetation>();
-        private const Heightmap.Biome InlandExcludedBiomes = Heightmap.Biome.Ocean | Heightmap.Biome.DeepNorth | Heightmap.Biome.AshLands;
+        private const Heightmap.Biome InlandExcludedBiomes = Heightmap.Biome.DeepNorth | Heightmap.Biome.AshLands;
 
         // Read native sector lists in place. No full-sector snapshot is hidden in a work item.
         private sealed class SectorCursor
@@ -599,13 +599,14 @@ namespace Seasons
                     Defer(current);
                     continue;
                 }
-                // The two passes are disjoint: ocean floes retain their native eligibility,
-                // while shore ice starts only in calm inland zones.
+                // Calm water is identified by the native wave depth, not the Ocean biome.
+                // Keep the two placement passes disjoint.
                 if (!current.Classified)
                 {
-                    current.Shore = !current.Terrain.HaveBiome(Heightmap.Biome.Ocean);
+                    current.Shore = IsCalmInlandZone(current.Terrain);
                     current.Classified = true;
-                    if (current.Shore && (!shoreWanted || shoreVegetation.Count == 0 || !IsCalmInlandZone(current)))
+                    if (current.Shore ? (!shoreWanted || shoreVegetation.Count == 0) :
+                        !current.Terrain.HaveBiome(Heightmap.Biome.Ocean))
                     {
                         StopZone(zone);
                         continue;
@@ -717,32 +718,15 @@ namespace Seasons
                 ZoneSystem.GetZone(terrain.transform.position) == current.Zone && !world.m_loadingObjectsInZones.ContainsKey(current.Zone);
         }
 
-        private static bool IsCalmInlandZone(ZoneWork current)
+        private static bool IsCalmInlandZone(Heightmap terrain)
         {
-            Heightmap terrain = current.Terrain;
             if (terrain.m_bounds.min.y >= world.m_waterLevel || terrain.HaveBiome(InlandExcludedBiomes))
                 return false;
 
             // WaterVolume.DetectWaterDepth uses these four values, then interpolates them
             // in Depth(). Zero at all corners means zero wave amplitude throughout the zone.
             float[] depths = terrain.GetOceanDepth();
-            if (depths[0] != 0f || depths[1] != 0f || depths[2] != 0f || depths[3] != 0f)
-                return false;
-
-            // The four-by-four corner grid covers this zone and its eight neighbours.
-            // Reuse the four inner corners already checked through HaveBiome().
-            Vector3 center = ZoneSystem.GetZonePos(current.Zone);
-            float size = world.m_zoneSize;
-            for (int x = 0; x < 4; ++x)
-                for (int z = 0; z < 4; ++z)
-                {
-                    if (x != 0 && x != 3 && z != 0 && z != 3)
-                        continue;
-                    if ((WorldGenerator.instance.GetBiomeSector(center.x + (x - 1.5f) * size,
-                        center.z + (z - 1.5f) * size).Biome & Heightmap.Biome.Ocean) != 0)
-                        return false;
-                }
-            return true;
+            return depths[0] == 0f && depths[1] == 0f && depths[2] == 0f && depths[3] == 0f;
         }
 
         private static void RestartInspection(ZoneWork current)
