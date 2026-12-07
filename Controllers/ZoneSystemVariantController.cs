@@ -281,7 +281,7 @@ namespace Seasons
         private static readonly List<Heightmap> s_protectedHeightmaps = new List<Heightmap>();
         private static readonly List<Heightmap> s_tempHeightmaps = new List<Heightmap>();
 
-        public const float FrozenWaterEdgeOffset = 100f;
+        public const float FrozenWaterEdgeOffset = 50f;
 
         public static bool IsWaterSurfaceFrozen() => s_freezeStatus == 1f;
         
