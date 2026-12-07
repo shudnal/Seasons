@@ -22,6 +22,8 @@ namespace Seasons
         public static int s_iceFloeWatermark = "Seasons_IceFloe".GetStableHashCode();
         public static int s_iceFloeMass = "Seasons_IceFloeMass".GetStableHashCode();
         public static int s_iceFloesSpawned = "Seasons_IceFloesSpawned".GetStableHashCode();
+        public static int s_shoreIceWatermark = "Seasons_ShoreIce".GetStableHashCode();
+        public static int s_shoreIceSpawned = "Seasons_ShoreIceSpawned".GetStableHashCode();
 
         public static int s_seasonalSnowValue = "Seasons_SeasonalSnowValue".GetStableHashCode();
         public static int s_seasonalSnowEpoch = "Seasons_SeasonalSnowEpoch".GetStableHashCode();

@@ -37,12 +37,14 @@ namespace Seasons
 
         internal sealed class WinterDayRange : AcceptableValueBase
         {
-            internal WinterDayRange() : base(typeof(Vector2)) { }
+            private readonly Vector2 fallback;
+            internal WinterDayRange() : this(new Vector2(4f, 10f)) { }
+            internal WinterDayRange(Vector2 fallback) : base(typeof(Vector2)) => this.fallback = fallback;
             public override object Clamp(object value)
             {
                 if (!(value is Vector2 range) || float.IsNaN(range.x) || float.IsNaN(range.y) ||
                     float.IsInfinity(range.x) || float.IsInfinity(range.y))
-                    return new Vector2(4f, 10f);
+                    return fallback;
                 return new Vector2(Mathf.Clamp(Mathf.Min(range.x, range.y), 1f, 10000f),
                     Mathf.Clamp(Mathf.Max(range.x, range.y), 1f, 10000f));
             }

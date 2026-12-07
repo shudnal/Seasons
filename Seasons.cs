@@ -137,6 +137,8 @@ namespace Seasons
         public static ConfigEntry<Vector2> waterFreezesInWinterDays;
         public static ConfigEntry<bool> enableIceFloes;
         public static ConfigEntry<Vector2> iceFloesInWinterDays;
+        public static ConfigEntry<bool> enableInlandShoreIce;
+        public static ConfigEntry<Vector2> inlandShoreIceInWinterDays;
         public static ConfigEntry<bool> enableNightMusicOnFrozenOcean;
         public static ConfigEntry<float> frozenOceanSlipperiness;
         public static ConfigEntry<bool> frozenOceanSlidingEnabled;
@@ -749,6 +751,10 @@ namespace Seasons
                 "Enable seasonal ocean floes. Disabling removes marked floes and resets their placement markers on the server. Advanced settings are in Seasonal ice floes.json.");
             iceFloesInWinterDays = serverConfig("Season - Winter ocean", "Fill the water with ice floes at given days from to", defaultValue: new Vector2(4f, 10f),
                 new ConfigDescription("Inclusive winter-day range for seasonal floes. Outside this interval the server removes them.", new SeasonalIceFloeSettings.WinterDayRange()));
+            enableInlandShoreIce = serverConfig("Season - Winter ocean", "Enable inland shore ice in winter", defaultValue: true,
+                "Place seasonal shore ice on calm inland water. Native Deep North ice is unchanged.");
+            inlandShoreIceInWinterDays = serverConfig("Season - Winter ocean", "Fill inland water with shore ice at given days from to", defaultValue: new Vector2(2f, 10f),
+                new ConfigDescription("Inclusive winter-day range for inland shore ice. Shore ice is removed when water freezes completely or the interval ends.", new SeasonalIceFloeSettings.WinterDayRange(new Vector2(2f, 10f))));
             iceFloesHealth = serverConfig("Season - Winter ocean", "Health of ice floes", defaultValue: 20f,
                 new ConfigDescription("Base health scaled by floe volume and world level during spawning. Existing floes require respawning to change health.", new SeasonalIceFloeSettings.HealthRange()));
             SeasonalIceFloeSettings.Initialize(Config);
@@ -760,6 +766,8 @@ namespace Seasons
             enableIceFloes.SettingChanged += (sender, args) => ZoneSystemVariantController.UpdateWaterState();
             waterFreezesInWinterDays.SettingChanged += (sender, args) => ZoneSystemVariantController.UpdateWaterState();
             iceFloesInWinterDays.SettingChanged += (sender, args) => ZoneSystemVariantController.UpdateWaterState();
+            enableInlandShoreIce.SettingChanged += (sender, args) => ZoneSystemVariantController.UpdateWaterState();
+            inlandShoreIceInWinterDays.SettingChanged += (sender, args) => ZoneSystemVariantController.UpdateWaterState();
             placeShipAboveFrozenOcean.SettingChanged += (sender, args) => ZoneSystemVariantController.UpdateShipsPositions();
             placeFloatingContainersAboveFrozenOcean.SettingChanged += (sender, args) => ZoneSystemVariantController.UpdateFloatingPositions();
 
