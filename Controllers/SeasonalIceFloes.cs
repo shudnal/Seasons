@@ -81,7 +81,7 @@ namespace Seasons
             internal Heightmap Terrain;
             internal readonly SectorCursor Cursor = new SectorCursor();
             internal readonly HashSet<ZDOID> Created = new HashSet<ZDOID>();
-            internal bool Inspected, StaticMissing, Ghost, RandomReady, Classified, Shore, InnerSwamp;
+            internal bool Inspected, StaticMissing, Ghost, RandomReady, Classified, Shore;
             internal int Remaining;
             internal float ShoreDepth;
             internal int CompletionKey => Shore ? SeasonsVars.s_shoreIceSpawned : SeasonsVars.s_iceFloesSpawned;
@@ -637,7 +637,6 @@ namespace Seasons
                             StopZone(zone);
                             continue;
                         }
-                        current.InnerSwamp = IsInnerSwampZone(current);
                     }
                     else if (!oceanWanted || s_iceFloe?.m_prefab == null || !current.Terrain.HaveBiome(Heightmap.Biome.Ocean))
                     {
@@ -766,28 +765,6 @@ namespace Seasons
             // Limit the maximum wave factor throughout the zone, not its average.
             float[] depths = terrain.GetOceanDepth();
             depth = Mathf.Max(Mathf.Max(depths[0], depths[1]), Mathf.Max(depths[2], depths[3]));
-            return true;
-        }
-
-        private static bool IsInnerSwampZone(ZoneWork current)
-        {
-            Heightmap terrain = current.Terrain;
-            if (terrain.m_cornerBiomes[0].Biome != Heightmap.Biome.Swamp || terrain.IsBiomeEdge())
-                return false;
-
-            // All corners of the zone and its eight neighbours must be Swamp.
-            // The four inner corners were checked above; query the remaining twelve once.
-            Vector3 center = ZoneSystem.GetZonePos(current.Zone);
-            float size = world.m_zoneSize;
-            for (int x = 0; x < 4; ++x)
-                for (int z = 0; z < 4; ++z)
-                {
-                    if (x != 0 && x != 3 && z != 0 && z != 3)
-                        continue;
-                    if (WorldGenerator.instance.GetBiomeSector(center.x + (x - 1.5f) * size,
-                        center.z + (z - 1.5f) * size).Biome != Heightmap.Biome.Swamp)
-                        return false;
-                }
             return true;
         }
 
@@ -1156,7 +1133,8 @@ namespace Seasons
 
             if (veg.m_snapToWater)
                 p.y = world.m_waterLevel;
-            p.y += SeasonalShoreIceSettings.GroundOffset(current.InnerSwamp);
+            bool innerSwamp = biome == Heightmap.Biome.Swamp && biomeArea == Heightmap.BiomeArea.Median;
+            p.y += SeasonalShoreIceSettings.GroundOffset(innerSwamp);
             Quaternion rotation = Quaternion.Euler(0, UnityEngine.Random.Range(0, 360), 0);
             float scale = UnityEngine.Random.Range(veg.m_scaleMin, veg.m_scaleMax);
 
