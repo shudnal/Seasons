@@ -723,10 +723,12 @@ namespace Seasons
             if (terrain.m_bounds.min.y >= world.m_waterLevel || terrain.HaveBiome(InlandExcludedBiomes))
                 return false;
 
-            // WaterVolume.DetectWaterDepth uses these four values, then interpolates them
-            // in Depth(). Zero at all corners means zero wave amplitude throughout the zone.
+            // WaterVolume normalizes these corner depths over ten meters before interpolation.
+            // Limit the maximum wave factor throughout the zone, not its average.
+            float maxDepth = inlandShoreIceMaxCornerDepth.Value;
             float[] depths = terrain.GetOceanDepth();
-            return depths[0] == 0f && depths[1] == 0f && depths[2] == 0f && depths[3] == 0f;
+            return depths[0] <= maxDepth && depths[1] <= maxDepth &&
+                depths[2] <= maxDepth && depths[3] <= maxDepth;
         }
 
         private static void RestartInspection(ZoneWork current)

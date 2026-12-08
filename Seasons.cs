@@ -139,6 +139,7 @@ namespace Seasons
         public static ConfigEntry<Vector2> iceFloesInWinterDays;
         public static ConfigEntry<bool> enableInlandShoreIce;
         public static ConfigEntry<Vector2> inlandShoreIceInWinterDays;
+        public static ConfigEntry<float> inlandShoreIceMaxCornerDepth;
         public static ConfigEntry<bool> enableNightMusicOnFrozenOcean;
         public static ConfigEntry<float> frozenOceanSlipperiness;
         public static ConfigEntry<bool> frozenOceanSlidingEnabled;
@@ -1017,6 +1018,8 @@ namespace Seasons
             cacheStorageFormat = clientConfig("Test", "Cache format", defaultValue: CacheFormat.Binary, "Cache storage format. Binary uses Brotli-compressed raw textures in separate season files. JSON preserves editable PNG files and cache.json. SaveBothLoadBinary saves both and loads the binary cache.");
             logTime = clientConfig("Test", "Log time", defaultValue: false, "Log time info on state update");
             logFloes = clientConfig("Test", "Log ice floes", defaultValue: false, "Log ice-floe placement and removal.");
+            inlandShoreIceMaxCornerDepth = serverConfig("Test", "Inland shore ice maximum corner depth", defaultValue: 1f,
+                new ConfigDescription("Maximum water depth in meters at each of the four terrain zone corners for inland shore ice placement. Zero requires completely calm water. Disable and re-enable inland shore ice to reevaluate previously processed zones.", new AcceptableValueRange<float>(0f, 10f)));
             logControllersTime = clientConfig("Test", "Log prefab caching time", defaultValue: false, "Log elapsed time of prefabs caching process in descending order");
             plainsSwampBorderFix = clientConfig("Test", "Plains Swamp border fix", defaultValue: true, "Fix clipping into ground on Plains - Swamp border");
             hideStoneFenceMossUnderRoof = clientConfig("Test", "Hide stone fence moss under roof", defaultValue: true, "Hide moss on stone fences under a roof.");
