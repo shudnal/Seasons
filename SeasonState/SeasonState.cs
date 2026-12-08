@@ -1250,17 +1250,22 @@ namespace Seasons
 
         public float GetWaterSurfaceFreezeStatus()
         {
-            if (!enableFrozenWater.Value)
-                return 0f;
-
             if (Player.m_localPlayer)
             {
                 if (Player.m_localPlayer?.GetCurrentBiome() == Heightmap.Biome.AshLands)
                     return 0f;
 
-                if (ZoneSystemVariantController.IsBeyondWorldEdge(Player.m_localPlayer.transform.position))
+                if (ZoneSystemVariantController.IsBeyondWorldEdge(Player.m_localPlayer.transform.position, ZoneSystemVariantController.FrozenWaterEdgeOffset))
                     return 0f;
             }
+
+            return GetSeasonalWaterSurfaceFreezeStatus();
+        }
+
+        internal float GetSeasonalWaterSurfaceFreezeStatus()
+        {
+            if (!enableFrozenWater.Value)
+                return 0f;
 
             int currentDay = GetCurrentDay();
             int daysInSeason = GetDaysInSeason();
@@ -1495,6 +1500,9 @@ namespace Seasons
                 if (SameWorld())
                     OnSeasonChange(winterStartDay);
 
+                while (CanFade() && texturesVariants.IsSeasonLoading)
+                    yield return waitForFixedUpdate;
+
                 while (CanFade() && hud.m_loadingScreen.alpha > 0f)
                 {
                     hud.m_loadingScreen.alpha = Mathf.MoveTowards(hud.m_loadingScreen.alpha, 0f, Time.fixedDeltaTime / fadeDuration);
@@ -1527,6 +1535,7 @@ namespace Seasons
 
             if (UseTextureControllers())
             {
+                texturesVariants.CompleteSeasonChange();
                 ClutterVariantController.Instance?.UpdateColors();
 
                 PrefabVariantController.UpdatePrefabColors();
@@ -1838,9 +1847,13 @@ namespace Seasons
                 LogInfo($"Season: {seasonState.m_season}, day: {seasonState.m_day}");
 
             if (seasonChanged)
+            {
+                if (UseTextureControllers())
+                    texturesVariants.PrepareSeasonChange();
                 seasonState.StartSeasonChangeCore(enteredWinter
                     ? (int?)(seasonState.GetCurrentWorldDay() - seasonState.m_day + 1)
                     : null);
+            }
             else if (dayChanged)
                 OnDayChange();
             if (seasonChanged || dayChanged)

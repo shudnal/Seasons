@@ -9,20 +9,22 @@ using static Seasons.ZoneSystemVariantController;
 
 namespace Seasons
 {
-    // Seasonal IceSurface is a separate movement domain. Do not transfer custom momentum into native slipping.
+    // Seasonal ice is a separate movement domain. Do not transfer custom momentum into native slipping.
     public static partial class CharacterExtentions_FrozenOceanSliding
     {
         private static bool walkingHookReady;
         private static bool slipperyHookReady;
         private static bool HooksReady => walkingHookReady && slipperyHookReady;
         private static bool SlidingEnabled => HooksReady && frozenOceanSlidingEnabled.Value && frozenOceanSlipperiness.Value > 0f;
+        private static bool HasSeasonalIce => IsWaterSurfaceFrozen() || SeasonalShoreIceSurface.HasSurfaces;
 
         public static bool IsOnIce(this Character character)
         {
-            if (!character || !IsWaterSurfaceFrozen() || !character.IsOnGround())
+            bool frozen = IsWaterSurfaceFrozen();
+            if (!character || (!frozen && !SeasonalShoreIceSurface.HasSurfaces) || !character.IsOnGround())
                 return false;
             Collider ground = character.GetLastGroundCollider();
-            return ground && ground.name == _iceSurfaceName;
+            return ground && ((frozen && ground.name == _iceSurfaceName) || SeasonalShoreIceSurface.Contains(ground));
         }
 
         private static bool ShouldUseVanillaIceSlipping(Character character) =>
@@ -80,7 +82,7 @@ namespace Seasons
             private static void Prefix(Character __instance)
             {
                 if (playerSlide != null && ReferenceEquals(playerSlide.Player, __instance) &&
-                    (!CanOwnSlide(playerSlide.Player) || !IsWaterSurfaceFrozen()))
+                    (!CanOwnSlide(playerSlide.Player) || !HasSeasonalIce))
                     ResetWorldState();
             }
         }

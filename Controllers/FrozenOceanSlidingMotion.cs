@@ -155,7 +155,7 @@ namespace Seasons
         {
             if (!(character is Player player) || player != Player.m_localPlayer)
                 return;
-            if (!CanOwnSlide(player) || !IsWaterSurfaceFrozen())
+            if (!CanOwnSlide(player) || !HasSeasonalIce)
             {
                 ResetWorldState();
                 return;

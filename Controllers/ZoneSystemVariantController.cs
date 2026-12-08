@@ -252,6 +252,13 @@ namespace Seasons
         public static Vector2 s_floeSize = new Vector2(8.36f, 8.0f) / 2;
 
         public static GameObject s_iceSurface;
+        private static PhysicsMaterial iceSurfaceMaterial;
+        internal static PhysicsMaterial IceSurfaceMaterial => iceSurfaceMaterial ??= new PhysicsMaterial("Seasons Ice Surface")
+        {
+            staticFriction = 0.1f,
+            dynamicFriction = 0.1f,
+            frictionCombine = PhysicsMaterialCombine.Minimum
+        };
         public static ZoneSystem.ZoneVegetation s_iceFloe;
         public static int s_zoneCtrlPrefab;
         
@@ -281,9 +288,11 @@ namespace Seasons
         private static readonly List<Heightmap> s_protectedHeightmaps = new List<Heightmap>();
         private static readonly List<Heightmap> s_tempHeightmaps = new List<Heightmap>();
 
+        public const float FrozenWaterEdgeOffset = 50f;
+
         public static bool IsWaterSurfaceFrozen() => s_freezeStatus == 1f;
         
-        public static bool IsTimeForIceFloes() => enableIceFloes.Value && !IsWaterSurfaceFrozen() && seasonState.GetCurrentSeason() == Season.Winter && (int)iceFloesInWinterDays.Value.x <= seasonState.GetCurrentDay() && seasonState.GetCurrentDay() <= (int)iceFloesInWinterDays.Value.y;
+        public static bool IsTimeForIceFloes() => enableIceFloes.Value && seasonState.GetSeasonalWaterSurfaceFreezeStatus() != 1f && seasonState.GetCurrentSeason() == Season.Winter && (int)iceFloesInWinterDays.Value.x <= seasonState.GetCurrentDay() && seasonState.GetCurrentDay() <= (int)iceFloesInWinterDays.Value.y;
 
         public static bool IsTimeToDecultivateGround() => cultivatedGroundTurnsIntoDirtInWinter.Value && seasonState.GetCurrentSeason() == Season.Winter;
 
@@ -581,12 +590,7 @@ namespace Seasons
                 MeshCollider iceCollider = s_iceSurface.AddComponent<MeshCollider>();
                 iceCollider.convex = true;
                 iceCollider.sharedMesh = CreateIceColliderMesh();
-                iceCollider.sharedMaterial = new PhysicsMaterial("Seasons Ice Surface")
-                {
-                    staticFriction = 0.1f,
-                    dynamicFriction = 0.1f,
-                    frictionCombine = PhysicsMaterialCombine.Minimum
-                };
+                iceCollider.sharedMaterial = IceSurfaceMaterial;
             }
             else if (s_iceSurface.activeSelf)
                 s_iceSurface.SetActive(false);
@@ -2107,7 +2111,12 @@ namespace Seasons
             if (Player.m_localPlayer != __instance)
                 return;
 
-            s_waterEdgeLocalPlayerState = IsBeyondWorldEdge(__instance.transform.position);
+            bool outside = IsBeyondWorldEdge(__instance.transform.position, FrozenWaterEdgeOffset);
+            if (s_waterEdgeLocalPlayerState != outside)
+            {
+                s_waterEdgeLocalPlayerState = outside;
+                UpdateWaterState();
+            }
         }
     }
 
@@ -2122,7 +2131,7 @@ namespace Seasons
             if (__instance.IsDead())
                 return;
 
-            if (s_waterEdgeLocalPlayerState != (s_waterEdgeLocalPlayerState = IsBeyondWorldEdge(__instance.transform.position)))
+            if (s_waterEdgeLocalPlayerState != (s_waterEdgeLocalPlayerState = IsBeyondWorldEdge(__instance.transform.position, FrozenWaterEdgeOffset)))
                 UpdateWaterState(); 
         }
     }
@@ -2132,15 +2141,16 @@ namespace Seasons
     {
         private static bool Prefix(DropOnDestroyed __instance)
         {
-            if (Utils.GetPrefabName(__instance.gameObject) != _iceFloeName)
+            string prefab = Utils.GetPrefabName(__instance.gameObject);
+            if (prefab != _iceFloeName && prefab != SeasonalIceFloes.ShoreIceName)
                 return true;
 
             ZNetView nview = __instance.GetComponent<ZNetView>();
             if (nview == null || !nview.IsValid())
                 return true;
 
-            bool isSeasonalIceFloe = nview.GetZDO().GetBool(SeasonsVars.s_iceFloeWatermark, false);
-            return !isSeasonalIceFloe;
+            int watermark = prefab == _iceFloeName ? SeasonsVars.s_iceFloeWatermark : SeasonsVars.s_shoreIceWatermark;
+            return !nview.GetZDO().GetBool(watermark, false);
         }
     }
 }
