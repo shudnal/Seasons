@@ -67,9 +67,13 @@ namespace Seasons
             main.SaveOnConfigSet = false;
             try
             {
-                foreach (string name in new[] { "Amount of ice floes in one zone", "Scale of ice floes" })
+                foreach (ConfigDefinition definition in new[]
                 {
-                    ConfigDefinition definition = new ConfigDefinition(WorldSection, name);
+                    new ConfigDefinition(WorldSection, "Amount of ice floes in one zone"),
+                    new ConfigDefinition(WorldSection, "Scale of ice floes"),
+                    new ConfigDefinition("Test", "Inland shore ice maximum corner depth")
+                })
+                {
                     // Consume and discard obsolete orphaned entries without reading their values.
                     main.Remove(definition);
                     main.Bind<string>(definition, string.Empty);

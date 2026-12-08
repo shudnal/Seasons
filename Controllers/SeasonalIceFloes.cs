@@ -18,9 +18,10 @@ namespace Seasons
         private const int InstanceBudget = 1;
         private const double ServiceMilliseconds = 1.5;
         private const float PendingRetrySeconds = 0.5f;
-        private const string ShoreIceName = "IceShore_1";
+        internal const string ShoreIceName = "IceShore_1";
         private static readonly int shoreIcePrefab = ShoreIceName.GetStableHashCode();
-        private static readonly List<ZoneSystem.ZoneVegetation> shoreVegetation = new List<ZoneSystem.ZoneVegetation>();
+        private static ZoneSystem.ZoneVegetation shoreVegetation;
+        private static float shoreMaxCornerDepth;
         private const Heightmap.Biome InlandExcludedBiomes = Heightmap.Biome.DeepNorth | Heightmap.Biome.AshLands;
 
         // Read native sector lists in place. No full-sector snapshot is hidden in a work item.
@@ -80,8 +81,9 @@ namespace Seasons
             internal Heightmap Terrain;
             internal readonly SectorCursor Cursor = new SectorCursor();
             internal readonly HashSet<ZDOID> Created = new HashSet<ZDOID>();
-            internal bool Inspected, StaticMissing, Ghost, RandomReady, Classified, Shore;
-            internal int Remaining, ShoreEntry;
+            internal bool Inspected, StaticMissing, Ghost, RandomReady, Classified, Shore, InnerSwamp;
+            internal int Remaining;
+            internal float ShoreDepth;
             internal int CompletionKey => Shore ? SeasonsVars.s_shoreIceSpawned : SeasonsVars.s_iceFloesSpawned;
             internal float NextAttempt;
             internal UnityEngine.Random.State RandomState;
@@ -103,6 +105,7 @@ namespace Seasons
         private static readonly Dictionary<Vector2s, ZDOID> controllers = new Dictionary<Vector2s, ZDOID>();
         private static readonly Dictionary<Vector2s, List<ZoneSystem.ClearArea>> initialExclusions = new Dictionary<Vector2s, List<ZoneSystem.ClearArea>>();
         private static readonly HashSet<Vector2s> settled = new HashSet<Vector2s>();
+        private static readonly Dictionary<Vector2s, float> shoreDepthDeferred = new Dictionary<Vector2s, float>();
         // Temporary selection buffers, emptied in the same call. Never a multi-frame queue.
         private static readonly List<ZDOID> cleanupFloes = new List<ZDOID>();
         private static readonly List<ZDOID> cleanupMarkers = new List<ZDOID>();
@@ -125,14 +128,12 @@ namespace Seasons
             if (!instance || instance.m_vegetation.Count == 0)
                 return;
             prefabChecked = true;
-            shoreVegetation.Clear();
-            foreach (ZoneSystem.ZoneVegetation veg in instance.m_vegetation)
-                if (veg.m_enable && veg.m_prefab && veg.m_prefab.name == ShoreIceName)
-                    shoreVegetation.Add(veg);
-            if (shoreVegetation.Count == 0 || !shoreVegetation[0].m_prefab.GetComponent<ZNetView>())
+            shoreVegetation = instance.m_vegetation.Find(veg => veg.m_enable && veg.m_prefab &&
+                veg.m_prefab.name == ShoreIceName && Mathf.Approximately(veg.m_groundOffset, -0.9f));
+            if (shoreVegetation == null || !shoreVegetation.m_prefab.GetComponent<ZNetView>())
             {
-                shoreVegetation.Clear();
-                LogWarning("Unable to initialize inland shore ice: enabled networked IceShore_1 vegetation was not found.");
+                shoreVegetation = null;
+                LogWarning("Unable to initialize inland shore ice: enabled networked IceShore_1 vegetation with a -0.9 meter offset was not found.");
             }
 
             s_iceFloe = instance.m_vegetation.Find(veg => veg.m_prefab?.name == _iceFloeName)?.Clone();
@@ -169,6 +170,8 @@ namespace Seasons
             shorePlacementExclusions.Clear();
             shorePlacementExclusionCount = 0;
             settled.Clear();
+            shoreDepthDeferred.Clear();
+            shoreMaxCornerDepth = 0f;
             cleanupFloes.Clear();
             cleanupMarkers.Clear();
             cleanupRequested = cleanupRunning = policyKnown = false;
@@ -176,7 +179,7 @@ namespace Seasons
             world = null;
             zonePrefab = 0;
             wanted = oceanWanted = shoreWanted = prefabChecked = false;
-            shoreVegetation.Clear();
+            shoreVegetation = null;
             if (cleanupOnce)
                 cleanupOnce.enabled = false;
             cleanupOnce = null;
@@ -242,8 +245,27 @@ namespace Seasons
             if (!SeasonState.WorldInitialized || !PeerReady() || !CleanupPolicyReady)
                 return;
             bool nextOcean = OceanPlacementSeason(), nextShore = ShorePlacementSeason();
+            float nextDepth = SeasonState.IsActive ? SeasonalShoreIceSettings.GetMaxCornerDepth(seasonState.GetCurrentDay()) : 0f;
+            bool depthIncreased = nextDepth > shoreMaxCornerDepth;
+            shoreMaxCornerDepth = nextDepth;
             if (policyKnown && oceanWanted == nextOcean && shoreWanted == nextShore)
             {
+                if (nextShore && depthIncreased)
+                {
+                    // Only reconsider zones rejected or paused by the depth limit.
+                    // Completed ZDO markers and existing ice remain untouched.
+                    List<Vector2s> ready = null;
+                    foreach (KeyValuePair<Vector2s, float> entry in shoreDepthDeferred)
+                        if (entry.Value <= nextDepth)
+                            (ready ??= new List<Vector2s>()).Add(entry.Key);
+                    if (ready != null)
+                        foreach (Vector2s zone in ready)
+                        {
+                            shoreDepthDeferred.Remove(zone);
+                            settled.Remove(zone);
+                            Queue(zone);
+                        }
+                }
                 if (wanted)
                     WakeDriver();
                 return;
@@ -270,6 +292,7 @@ namespace Seasons
             loadedZones?.Dispose();
             loadedZones = null;
             settled.Clear();
+            shoreDepthDeferred.Clear();
 
             if (!wanted)
             {
@@ -327,7 +350,7 @@ namespace Seasons
                 InitializePrefab(world);
             return !ZNet.instance.IsDedicated() && WorldGenerator.instance != null &&
                 waterStateInitialized && s_waterEdge > 100f &&
-                ((oceanWanted && s_iceFloe?.m_prefab != null) || (shoreWanted && shoreVegetation.Count != 0));
+                ((oceanWanted && s_iceFloe?.m_prefab != null) || (shoreWanted && shoreVegetation != null));
         }
 
         internal static bool CheckWaterVolume(WaterVolume water)
@@ -440,7 +463,8 @@ namespace Seasons
             $"season={seasonState?.GetCurrentSeason()} day={seasonState?.GetCurrentDay()} days={iceFloesInWinterDays?.Value} " +
             $"frozen={IsWaterSurfaceFrozen()} waterReady={waterStateInitialized} worldEdge={s_waterEdge} " +
             $"wanted={wanted} oceanWanted={oceanWanted} shoreWanted={shoreWanted} driver={(driver && driver.enabled)} " +
-            $"prefabReady={(s_iceFloe?.m_prefab != null)} shoreEntries={shoreVegetation.Count} " +
+            $"prefabReady={(s_iceFloe?.m_prefab != null)} shorePrefabReady={shoreVegetation != null} " +
+            $"shoreMaxCornerDepth={shoreMaxCornerDepth:F2} shoreDepthDeferred={shoreDepthDeferred.Count} " +
             $"amount={SeasonalIceFloeSettings.AmountPerZone} scale={SeasonalIceFloeSettings.Scale} " +
             $"queued={requests.Count} pending={work.Count} settled={settled.Count} " +
             $"discovering={(loadedZones != null)} exclusions={placementExclusionCount} exclusionCells={placementExclusions.Count} " +
@@ -603,11 +627,22 @@ namespace Seasons
                 // Keep the two placement passes disjoint.
                 if (!current.Classified)
                 {
-                    current.Shore = IsCalmInlandZone(current.Terrain);
+                    bool shoreCandidate = TryGetShoreDepth(current.Terrain, out current.ShoreDepth);
+                    current.Shore = shoreCandidate && current.ShoreDepth <= shoreMaxCornerDepth;
                     current.Classified = true;
-                    if (current.Shore ? (!shoreWanted || shoreVegetation.Count == 0) :
-                        !current.Terrain.HaveBiome(Heightmap.Biome.Ocean))
+                    if (current.Shore)
                     {
+                        if (!shoreWanted || shoreVegetation == null)
+                        {
+                            StopZone(zone);
+                            continue;
+                        }
+                        current.InnerSwamp = IsInnerSwampZone(current);
+                    }
+                    else if (!oceanWanted || s_iceFloe?.m_prefab == null || !current.Terrain.HaveBiome(Heightmap.Biome.Ocean))
+                    {
+                        if (shoreWanted && shoreVegetation != null && shoreCandidate && current.ShoreDepth <= 10f)
+                            shoreDepthDeferred[zone] = current.ShoreDepth;
                         StopZone(zone);
                         continue;
                     }
@@ -615,6 +650,14 @@ namespace Seasons
                 if (!WorkWanted(current) || (!current.Shore && s_iceFloe?.m_prefab == null))
                 {
                     StopZone(zone);
+                    continue;
+                }
+                if (current.Shore && current.ShoreDepth > shoreMaxCornerDepth)
+                {
+                    // A lower limit stops new placement without removing existing ice.
+                    // Keep the partial pass so it can resume if the limit rises again.
+                    shoreDepthDeferred[zone] = current.ShoreDepth;
+                    settled.Add(zone);
                     continue;
                 }
                 if (control == null && !FindControl(current, ref objects, deadline, out control))
@@ -647,11 +690,6 @@ namespace Seasons
                         InitializeRandom(current);
                     if (current.Remaining <= 0)
                     {
-                        if (current.Shore && AdvanceShorePass(current))
-                        {
-                            Queue(zone);
-                            continue;
-                        }
                         // The integer overload updates DataRevision, ClientChanged and dirty-sector
                         // state for owner zero too. Normal replication sends it without SetOwner.
                         if (!control.GetBool(current.CompletionKey))
@@ -718,17 +756,39 @@ namespace Seasons
                 ZoneSystem.GetZone(terrain.transform.position) == current.Zone && !world.m_loadingObjectsInZones.ContainsKey(current.Zone);
         }
 
-        private static bool IsCalmInlandZone(Heightmap terrain)
+        private static bool TryGetShoreDepth(Heightmap terrain, out float depth)
         {
+            depth = 0f;
             if (terrain.m_bounds.min.y >= world.m_waterLevel || terrain.HaveBiome(InlandExcludedBiomes))
                 return false;
 
             // WaterVolume normalizes these corner depths over ten meters before interpolation.
             // Limit the maximum wave factor throughout the zone, not its average.
-            float maxDepth = inlandShoreIceMaxCornerDepth.Value;
             float[] depths = terrain.GetOceanDepth();
-            return depths[0] <= maxDepth && depths[1] <= maxDepth &&
-                depths[2] <= maxDepth && depths[3] <= maxDepth;
+            depth = Mathf.Max(Mathf.Max(depths[0], depths[1]), Mathf.Max(depths[2], depths[3]));
+            return true;
+        }
+
+        private static bool IsInnerSwampZone(ZoneWork current)
+        {
+            Heightmap terrain = current.Terrain;
+            if (terrain.m_cornerBiomes[0].Biome != Heightmap.Biome.Swamp || terrain.IsBiomeEdge())
+                return false;
+
+            // All corners of the zone and its eight neighbours must be Swamp.
+            // The four inner corners were checked above; query the remaining twelve once.
+            Vector3 center = ZoneSystem.GetZonePos(current.Zone);
+            float size = world.m_zoneSize;
+            for (int x = 0; x < 4; ++x)
+                for (int z = 0; z < 4; ++z)
+                {
+                    if (x != 0 && x != 3 && z != 0 && z != 3)
+                        continue;
+                    if (WorldGenerator.instance.GetBiomeSector(center.x + (x - 1.5f) * size,
+                        center.z + (z - 1.5f) * size).Biome != Heightmap.Biome.Swamp)
+                        return false;
+                }
+            return true;
         }
 
         private static void RestartInspection(ZoneWork current)
@@ -783,6 +843,7 @@ namespace Seasons
             controllers.Remove(zone);
             initialExclusions.Remove(zone);
             settled.Remove(zone);
+            shoreDepthDeferred.Remove(zone);
             // Keep an existing queued key until its bounded dequeue. If normal loading
             // resumes first, that same key services fresh work without a duplicate entry.
         }
@@ -919,6 +980,8 @@ namespace Seasons
         {
             work.Remove(zone);
             initialExclusions.Remove(zone);
+            if (!settledLocally)
+                shoreDepthDeferred.Remove(zone);
             // Completed placement is already cached in the ZDO marker. Do not cache
             // that result a second time: a server cleanup can later clear the marker.
             if (settledLocally)
@@ -936,7 +999,7 @@ namespace Seasons
                     current.Zone.y * 9187 + (current.Shore ? shoreIcePrefab : s_iceFloePrefab) +
                     (SeasonState.IsActive ? seasonState.GetCurrentWorldDay() : 0));
                 current.Remaining = current.Shore
-                    ? UnityEngine.Random.Range((int)shoreVegetation[0].m_min, (int)shoreVegetation[0].m_max + 1)
+                    ? UnityEngine.Random.Range((int)shoreVegetation.m_min, (int)shoreVegetation.m_max + 1)
                     : UnityEngine.Random.Range((int)SeasonalIceFloeSettings.AmountPerZone.x,
                         (int)SeasonalIceFloeSettings.AmountPerZone.y + 1);
                 current.RandomState = UnityEngine.Random.state;
@@ -946,22 +1009,6 @@ namespace Seasons
             {
                 UnityEngine.Random.state = previous;
             }
-        }
-
-        private static bool AdvanceShorePass(ZoneWork current)
-        {
-            if (current.ShoreEntry + 1 >= shoreVegetation.Count)
-                return false;
-            ZoneSystem.ZoneVegetation veg = shoreVegetation[++current.ShoreEntry];
-            UnityEngine.Random.State previous = UnityEngine.Random.state;
-            try
-            {
-                UnityEngine.Random.state = current.RandomState;
-                current.Remaining = UnityEngine.Random.Range((int)veg.m_min, (int)veg.m_max + 1);
-                current.RandomState = UnityEngine.Random.state;
-            }
-            finally { UnityEngine.Random.state = previous; }
-            return true;
         }
 
         private static CandidateResult PlaceCandidate(ZoneWork current)
@@ -1090,7 +1137,7 @@ namespace Seasons
 
         private static CandidateResult PlaceShoreCandidateWithRandom(ZoneWork current)
         {
-            ZoneSystem.ZoneVegetation veg = shoreVegetation[current.ShoreEntry];
+            ZoneSystem.ZoneVegetation veg = shoreVegetation;
             Vector3 center = ZoneSystem.GetZonePos(current.Zone);
             float halfZone = world.m_zoneSize / 2f - veg.m_groupRadius;
             Vector3 p = new Vector3(UnityEngine.Random.Range(center.x - halfZone, center.x + halfZone), 0f,
@@ -1109,7 +1156,7 @@ namespace Seasons
 
             if (veg.m_snapToWater)
                 p.y = world.m_waterLevel;
-            p.y += veg.m_groundOffset;
+            p.y += SeasonalShoreIceSettings.GroundOffset(current.InnerSwamp);
             Quaternion rotation = Quaternion.Euler(0, UnityEngine.Random.Range(0, 360), 0);
             float scale = UnityEngine.Random.Range(veg.m_scaleMin, veg.m_scaleMax);
 
@@ -1136,6 +1183,8 @@ namespace Seasons
                 current.Created.Add(created.m_uid);
                 if (scale != instance.transform.localScale.x)
                     view.SetLocalScale(new Vector3(scale, scale, scale));
+                if (!current.Ghost)
+                    instance.AddComponent<SeasonalShoreIceSurface>();
                 return CandidateResult.Placed;
             }
             finally
@@ -1290,6 +1339,11 @@ namespace Seasons
                     return;
                 if (zdo.GetPrefab() == zonePrefab)
                     ObserveControl(zdo);
+                if (IsShoreIce(zdo))
+                {
+                    __instance.gameObject.AddComponent<SeasonalShoreIceSurface>();
+                    return;
+                }
                 if (zdo.GetPrefab() != s_iceFloePrefab || !zdo.GetBool(SeasonsVars.s_iceFloeWatermark))
                     return;
                 __instance.m_distant = true;
@@ -1298,6 +1352,36 @@ namespace Seasons
                 if (!__instance.TryGetComponent<IceFloe>(out _))
                     __instance.gameObject.AddComponent<IceFloe>();
             }
+        }
+    }
+
+    internal sealed class SeasonalShoreIceSurface : MonoBehaviour
+    {
+        private static readonly HashSet<Collider> surfaces = new HashSet<Collider>();
+        private Collider[] colliders;
+
+        internal static bool HasSurfaces => surfaces.Count != 0;
+        internal static bool Contains(Collider collider) => surfaces.Contains(collider);
+
+        private void Awake()
+        {
+            colliders = GetComponentsInChildren<Collider>(true);
+            foreach (Collider collider in colliders)
+                if (!collider.isTrigger)
+                    collider.sharedMaterial = IceSurfaceMaterial;
+        }
+
+        private void OnEnable()
+        {
+            foreach (Collider collider in colliders)
+                if (!collider.isTrigger)
+                    surfaces.Add(collider);
+        }
+
+        private void OnDisable()
+        {
+            foreach (Collider collider in colliders)
+                surfaces.Remove(collider);
         }
     }
 

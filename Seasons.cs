@@ -139,7 +139,6 @@ namespace Seasons
         public static ConfigEntry<Vector2> iceFloesInWinterDays;
         public static ConfigEntry<bool> enableInlandShoreIce;
         public static ConfigEntry<Vector2> inlandShoreIceInWinterDays;
-        public static ConfigEntry<float> inlandShoreIceMaxCornerDepth;
         public static ConfigEntry<bool> enableNightMusicOnFrozenOcean;
         public static ConfigEntry<float> frozenOceanSlipperiness;
         public static ConfigEntry<bool> frozenOceanSlidingEnabled;
@@ -305,7 +304,8 @@ namespace Seasons
         private const int syncPriorityCustomBiomeSettings = Priority.VeryHigh - 9;
         private const int syncPrioritySeasonalSnow = Priority.VeryHigh - 10;
         private const int syncPrioritySeasonalIceFloes = Priority.VeryHigh - 11;
-        private const int syncPrioritySeasonsSettings = Priority.VeryHigh - 12;
+        private const int syncPrioritySeasonalShoreIce = Priority.VeryHigh - 12;
+        private const int syncPrioritySeasonsSettings = Priority.VeryHigh - 13;
 
         private const int syncPriorityCustomMaterialSettings = Priority.Low + 3;
         private const int syncPriorityCustomColorSettings = Priority.Low + 2;
@@ -327,6 +327,7 @@ namespace Seasons
 
         public static readonly CustomSyncedValue<string> seasonalSnowJSON = new CustomSyncedValue<string>(configSync, "Seasonal snow JSON", "", syncPrioritySeasonalSnow);
         public static readonly CustomSyncedValue<string> seasonalIceFloesJSON = new CustomSyncedValue<string>(configSync, "Seasonal ice floes JSON", "", syncPrioritySeasonalIceFloes);
+        public static readonly CustomSyncedValue<string> seasonalShoreIceJSON = new CustomSyncedValue<string>(configSync, "Seasonal shore ice JSON", "", syncPrioritySeasonalShoreIce);
 
         public static readonly CustomSyncedValue<Dictionary<int, string>> seasonsSettingsJSON = new CustomSyncedValue<Dictionary<int, string>>(configSync, "Seasons settings JSON", new Dictionary<int, string>(), syncPrioritySeasonsSettings, DictionaryContentComparer<int, string>.Instance);
 
@@ -431,6 +432,7 @@ namespace Seasons
             currentSeasonDay.ValueChanged += new Action(SeasonState.OnSeasonDayChange);
             seasonalSnowJSON.ValueChanged += new Action(SeasonalSnowSettings.ApplySynchronizedSettings);
             seasonalIceFloesJSON.ValueChanged += new Action(SeasonalIceFloeSettings.ApplySynchronizedSettings);
+            seasonalShoreIceJSON.ValueChanged += new Action(SeasonalShoreIceSettings.ApplySynchronizedSettings);
 
             customBiomeSettingsJSON.ValueChanged += new Action(SeasonState.UpdateBiomeSettings);
             customClutterSettingsJSON.ValueChanged += new Action(SeasonState.UpdateClutterSettings);
@@ -753,9 +755,9 @@ namespace Seasons
             iceFloesInWinterDays = serverConfig("Season - Winter ocean", "Fill the water with ice floes at given days from to", defaultValue: new Vector2(4f, 10f),
                 new ConfigDescription("Inclusive winter-day range for seasonal floes. Outside this interval the server removes them.", new SeasonalIceFloeSettings.WinterDayRange()));
             enableInlandShoreIce = serverConfig("Season - Winter ocean", "Enable inland shore ice in winter", defaultValue: true,
-                "Place seasonal shore ice on calm inland water. Native Deep North ice is unchanged.");
-            inlandShoreIceInWinterDays = serverConfig("Season - Winter ocean", "Fill inland water with shore ice at given days from to", defaultValue: new Vector2(3f, 10f),
-                new ConfigDescription("Inclusive winter-day range for inland shore ice. Shore ice is removed when water freezes completely or the interval ends.", new SeasonalIceFloeSettings.WinterDayRange(new Vector2(3f, 10f))));
+                "Place seasonal shore ice on inland and shallow water. Depth progression and height offsets are configured in Seasonal shore ice.json. Native Deep North ice is unchanged.");
+            inlandShoreIceInWinterDays = serverConfig("Season - Winter ocean", "Fill inland water with shore ice at given days from to", defaultValue: new Vector2(1f, 10f),
+                new ConfigDescription("Inclusive winter-day range for inland shore ice. Shore ice is removed when water freezes completely or the interval ends.", new SeasonalIceFloeSettings.WinterDayRange(new Vector2(1f, 10f))));
             iceFloesHealth = serverConfig("Season - Winter ocean", "Health of ice floes", defaultValue: 20f,
                 new ConfigDescription("Base health scaled by floe volume and world level during spawning. Existing floes require respawning to change health.", new SeasonalIceFloeSettings.HealthRange()));
             SeasonalIceFloeSettings.Initialize(Config);
@@ -1018,8 +1020,6 @@ namespace Seasons
             cacheStorageFormat = clientConfig("Test", "Cache format", defaultValue: CacheFormat.Binary, "Cache storage format. Binary uses Brotli-compressed raw textures in separate season files. JSON preserves editable PNG files and cache.json. SaveBothLoadBinary saves both and loads the binary cache.");
             logTime = clientConfig("Test", "Log time", defaultValue: false, "Log time info on state update");
             logFloes = clientConfig("Test", "Log ice floes", defaultValue: false, "Log ice-floe placement and removal.");
-            inlandShoreIceMaxCornerDepth = serverConfig("Test", "Inland shore ice maximum corner depth", defaultValue: 1f,
-                new ConfigDescription("Maximum water depth in meters at each of the four terrain zone corners for inland shore ice placement. Zero requires completely calm water. Disable and re-enable inland shore ice to reevaluate previously processed zones.", new AcceptableValueRange<float>(0f, 10f)));
             logControllersTime = clientConfig("Test", "Log prefab caching time", defaultValue: false, "Log elapsed time of prefabs caching process in descending order");
             plainsSwampBorderFix = clientConfig("Test", "Plains Swamp border fix", defaultValue: true, "Fix clipping into ground on Plains - Swamp border");
             hideStoneFenceMossUnderRoof = clientConfig("Test", "Hide stone fence moss under roof", defaultValue: true, "Hide moss on stone fences under a roof.");

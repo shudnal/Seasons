@@ -26,6 +26,7 @@ namespace Seasons
         public const string customBiomesSettingsFileName = "Custom biome settings.json";
         public const string seasonalSnowFileName = "Seasonal snow.json";
         public const string seasonalIceFloesFileName = "Seasonal ice floes.json";
+        public const string seasonalShoreIceFileName = "Seasonal shore ice.json";
         public const int nightLentghDefault = 30;
         public const string itemDropNameTorch = "$item_torch";
         public const string itemNameTorch = "Torch";
@@ -198,7 +199,8 @@ namespace Seasons
                 customClutterSettingsFileName,
                 customBiomesSettingsFileName,
                 seasonalSnowFileName,
-                seasonalIceFloesFileName
+                seasonalIceFloesFileName,
+                seasonalShoreIceFileName
             })
             {
                 ReadConfigFile(filename, Path.Combine(configDirectory, filename), initial: true);
@@ -355,6 +357,11 @@ namespace Seasons
                 customSyncedValue = seasonalIceFloesJSON;
                 logMessage = "Seasonal ice-floe settings file loaded";
             }
+            else if (filename.Equals(seasonalShoreIceFileName, StringComparison.OrdinalIgnoreCase))
+            {
+                customSyncedValue = seasonalShoreIceJSON;
+                logMessage = "Seasonal shore ice settings file loaded";
+            }
             else
             {
                 customSyncedValue = null;
@@ -472,6 +479,7 @@ namespace Seasons
             seasonState = new SeasonState(initialize: true);
             SeasonState.WorldInitialized = true;
             SeasonalIceFloeSettings.SaveDefaultSettings(Path.Combine(configDirectory, SeasonSettings.defaultsSubdirectory));
+            SeasonalShoreIceSettings.SaveDefaultSettings(Path.Combine(configDirectory, SeasonSettings.defaultsSubdirectory));
             SeasonalSnow.InitializePrefabs();
             Compatibility.EWDCompat.MarkWorldInitialized();
             SeasonSettings.SetupConfigWatcher(enabled: true);
