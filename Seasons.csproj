@@ -104,6 +104,7 @@
     <Compile Include="SeasonSettings\SeasonSettingsFile.cs" />
     <Compile Include="SeasonState\SeasonStatePatches.cs" />
     <Compile Include="SeasonState\EnvManPatches.cs" />
+    <Compile Include="SeasonState\SeasonCalendar.cs" />
     <Compile Include="SeasonState\SeasonState.cs" />
     <Compile Include="SeasonState\SeasonalTorchOverrides.cs" />
     <Compile Include="SeasonSettings\SeasonStats.cs" />

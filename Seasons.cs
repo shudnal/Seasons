@@ -312,6 +312,7 @@ namespace Seasons
         private const int syncPriorityCustomColorReplacement = Priority.Low + 1;
         private const int syncPriorityCustomColorPositions = Priority.Low;
 
+        internal static readonly CustomSyncedValue<string> calendarDelays = new(configSync, "Season calendar delays", "", syncPrioritySeasonDay + 1);
         public static readonly CustomSyncedValue<int> currentSeasonDay = new CustomSyncedValue<int>(configSync, "Current season and day", 1, syncPrioritySeasonDay);
 
         public static readonly CustomSyncedValue<string> customEnvironmentsJSON = new CustomSyncedValue<string>(configSync, "Custom environments JSON", "", syncPriorityCustomEnvironments);
@@ -429,6 +430,7 @@ namespace Seasons
 
             harmony.PatchAll();
 
+            calendarDelays.ValueChanged += SeasonCalendar.OnSync;
             currentSeasonDay.ValueChanged += new Action(SeasonState.OnSeasonDayChange);
             seasonalSnowJSON.ValueChanged += new Action(SeasonalSnowSettings.ApplySynchronizedSettings);
             seasonalIceFloesJSON.ValueChanged += new Action(SeasonalIceFloeSettings.ApplySynchronizedSettings);
@@ -573,7 +575,7 @@ namespace Seasons
             preventDeathFromFreezing = serverConfig("Season", "Prevent death from freezing", defaultValue: true, "Prevents death from freezing when not in mountains or deep north");
             seasonalStatsOutdoorsOnly = serverConfig("Season", "Seasonal stats works only outdoors", defaultValue: true, "Make seasonal stats works only outdoors");
             freezingSwimmingInWinter = serverConfig("Season", "Get freezing when swimming in cold water in winter", defaultValue: true, "Swimming in cold water during winter will get you freezing debuff");
-            changeSeasonOnlyAfterSleep = serverConfig("Season", "Change season only after sleep", defaultValue: false, "Season can be changed regular way only after sleep");
+            changeSeasonOnlyAfterSleep = serverConfig("Season", "Change season only after sleep", defaultValue: false, "Repeat the last day of the season until players sleep. World time continues normally. This setting does not affect real-time seasons.");
             pickablesPerishInWinter = serverConfig("Season", "Pickables can perish in winter", defaultValue: true,
                 "Allow winter freezing and perishing of mature crops and other growth-controlled harvestable plants (Pickable). Disable to preserve their available harvests. Does not change seasonal growth or respawn rates, growing Plant health, or winter loss of cultivated ground. Does not restore harvests already lost.");
             cropsDiesAfterSetDayInWinter = serverConfig("Season", "Crops will die after set day in winter", defaultValue: 3,

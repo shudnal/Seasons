@@ -110,6 +110,12 @@ namespace Seasons
 
         public int GetCurrentWorldDay() => GetWorldDay(GetTotalSeconds());
 
+        internal int GetCalendarDay(int worldDay) => m_isUsingIngameDays ? SeasonCalendar.CalendarDay(worldDay) : worldDay;
+
+        internal int GetCurrentCalendarDay() => GetCalendarDay(GetCurrentWorldDay());
+
+        internal int GetFirstWorldDay(int calendarDay) => m_isUsingIngameDays ? SeasonCalendar.FirstWorldDay(calendarDay) : calendarDay;
+
         public void UpdateState(bool timeForSeasonToChange = false, bool forceSeasonChange = false)
         {
             if (!IsActive || !ZNet.instance.IsServer())
@@ -123,29 +129,21 @@ namespace Seasons
 
             forceSeasonChange = forceSeasonChange || !m_isUsingIngameDays || newSeason == GetPreviousSeason(m_season) || Math.Abs(m_worldDay - worldDay) > 1;
 
-            bool sleepCheck = forceSeasonChange
-                            || !changeSeasonOnlyAfterSleep.Value
-                            || Game.instance.m_sleeping;
+            bool delaySeason = timeForSeasonToChange && !forceSeasonChange && !overrideSeason.Value
+                && changeSeasonOnlyAfterSleep.Value && !Game.instance.m_sleeping
+                && newSeason != m_season && m_day == GetDaysInSeason() && m_dayInSeasonGlobal == 1;
 
             if (logTime.Value)
-                LogInfo($"Current: {m_season,-6} {m_day} {m_worldDay} New: {newSeason,-6} {m_dayInSeasonGlobal} {worldDay} Time: {EnvMan.instance.GetDayFraction(),-6:F4} TotalSeconds: {GetTotalSeconds(),-10:F2} TimeToChange:{timeForSeasonToChange,-5} SleepCheck:{sleepCheck,-5} Force:{forceSeasonChange,-5} ToPast:{timeForSeasonToChange && !forceSeasonChange && !sleepCheck && m_isUsingIngameDays && changeSeasonOnlyAfterSleep.Value && GetCurrentDay() == GetDaysInSeason() && m_dayInSeasonGlobal != GetCurrentDay(),-5}");
+                LogInfo($"Current: {m_season,-6} {m_day} {m_worldDay} New: {newSeason,-6} {m_dayInSeasonGlobal} {worldDay} Time: {EnvMan.instance.GetDayFraction(),-6:F4} TotalSeconds: {GetTotalSeconds(),-10:F2} TimeToChange:{timeForSeasonToChange,-5} Force:{forceSeasonChange,-5} Delay:{delaySeason,-5}");
 
             Season setSeason = m_season;
             if (overrideSeason.Value)
                 setSeason = seasonOverrided.Value;
-            else if (newSeason != GetCurrentSeason() && (timeForSeasonToChange || forceSeasonChange))
+            else if (newSeason != m_season && (timeForSeasonToChange || forceSeasonChange))
             {
-                if (timeForSeasonToChange && !forceSeasonChange && !sleepCheck && m_isUsingIngameDays && changeSeasonOnlyAfterSleep.Value && GetCurrentDay() == GetDaysInSeason() && m_dayInSeasonGlobal != GetCurrentDay())
+                if (delaySeason)
                 {
-                    double timeSeconds = ZNet.instance.GetTimeSeconds() - EnvMan.instance.m_dayLengthSec;
-
-                    ZNet.instance.SetNetTime(Math.Max(timeSeconds, 0));
-                    ZNet.instance.SendNetTime();
-
-                    EnvMan.instance.m_skipTime = false;
-                    EnvMan.instance.m_totalSeconds = ZNet.instance.GetTimeSeconds();
-
-                    worldDay = GetCurrentWorldDay();
+                    SeasonCalendar.Extend(worldDay);
                     m_dayInSeasonGlobal = GetDayInSeason(worldDay);
                     newSeason = GetSeason(worldDay);
                 }
@@ -1080,29 +1078,39 @@ namespace Seasons
 
         internal double GetTimeToCurrentSeasonEnd(double totalSeconds)
         {
-            // Keep the existing calendar and morning offset, using one clock sample.
             long dayLength = GetDayLengthInSeconds();
-            double startOfDay = totalSeconds - totalSeconds % dayLength;
-            double startOfSeason = startOfDay - (GetCurrentDay() - (IsPendingSeasonChange() ? 0 : 1)) * dayLength;
             int worldDay = (int)(totalSeconds / dayLength);
             float dayStart = DayStartFraction(GetSeason(worldDay), GetDayInSeason(worldDay));
             float morningOffset = dayStart * (1f - ((0.25f - GetDayFractionForSeasonChange()) * dayStart / 0.25f)) * dayLength;
-            return startOfSeason + GetSecondsInSeason() + morningOffset - totalSeconds;
+            return GetEndOfCurrentSeason(worldDay) + morningOffset - totalSeconds;
         }
 
-        public double GetEndOfCurrentSeason()
+        internal int GetCurrentSeasonStartCalendarDay(int worldDay)
         {
-            return GetStartOfCurrentSeason() + seasonState.GetSecondsInSeason();
+            return GetCalendarDay(worldDay) - m_day + (IsPendingSeasonChange(worldDay) ? 0 : 1);
         }
 
-        public double GetStartOfCurrentSeason()
+        public double GetEndOfCurrentSeason() => GetEndOfCurrentSeason(GetCurrentWorldDay());
+
+        private double GetEndOfCurrentSeason(int worldDay)
         {
-            double startOfDay = GetTotalSeconds() - GetTotalSeconds() % GetDayLengthInSeconds();
-            return startOfDay - (GetCurrentDay() - (IsPendingSeasonChange() ? 0 : 1)) * GetDayLengthInSeconds();
+            int nextSeasonDay = GetCurrentSeasonStartCalendarDay(worldDay) + GetDaysInSeason();
+            return GetFirstWorldDay(nextSeasonDay) * GetDayLengthInSeconds();
         }
 
-        public bool IsPendingSeasonChange()
+        private int GetCurrentSeasonStartWorldDay() => GetFirstWorldDay(GetCurrentSeasonStartCalendarDay(GetCurrentWorldDay()));
+
+        public double GetStartOfCurrentSeason() => GetCurrentSeasonStartWorldDay() * GetDayLengthInSeconds();
+
+        public bool IsPendingSeasonChange() => IsPendingSeasonChange(GetCurrentWorldDay());
+
+        private bool IsPendingSeasonChange(int worldDay)
         {
+            // The clock reaches the next day before the server decides at dawn.
+            // Clients still have the last synced season during that interval.
+            if (m_isUsingIngameDays && changeSeasonOnlyAfterSleep.Value && !overrideSeason.Value && !overrideSeasonDay.Value)
+                return m_day == GetDaysInSeason() && GetSeason(worldDay) == GetNextSeason();
+
             return 0 < m_dayInSeasonGlobal && m_dayInSeasonGlobal < GetCurrentDay();
         }
 
@@ -1243,6 +1251,7 @@ namespace Seasons
 
         public int GetDayOfYear(int day)
         {
+            day = GetCalendarDay(day);
             int yearLength = GetYearLengthInDays();
             int dayOfYear = day % yearLength;
             return dayOfYear == day ? dayOfYear : (dayOfYear == 0 ? yearLength : dayOfYear);
@@ -1320,32 +1329,32 @@ namespace Seasons
                 return double.PositiveInfinity;
 
             double pickedTimeSeconds = TimeSpan.FromTicks(pickable.m_nview.GetZDO().GetLong(ZDOVars.s_pickedTime, 0L)).TotalSeconds;
-            int worldDay = GetWorldDay(pickedTimeSeconds);
-            Season season = GetSeason(worldDay);
+            long dayLength = GetDayLengthInSeconds();
+            int worldDay = (int)(pickedTimeSeconds / dayLength);
+            bool beforeTransition = worldDay == GetCurrentWorldDay() && IsPendingSeasonChange(worldDay);
+            Season season = beforeTransition ? GetCurrentSeason() : GetSeason(worldDay);
+            int startDay = beforeTransition
+                ? GetCurrentSeasonStartCalendarDay(worldDay)
+                : GetCalendarDay(worldDay) - GetDayInSeason(worldDay) + 1;
 
-            double startOfDay = pickedTimeSeconds - pickedTimeSeconds % GetDayLengthInSeconds();
-            double seasonStart = startOfDay - (GetDayInSeason(worldDay) - (worldDay == GetCurrentWorldDay() && IsPendingSeasonChange() ? 0 : 1)) * GetDayLengthInSeconds();
-            double seasonEnd = seasonStart + GetSecondsInSeason(season);
-
-            float dayStartFraction = DayStartFraction();
-            float dayStartFractionLength = dayStartFraction * (1f - ((0.25f - GetDayFractionForSeasonChange()) * dayStartFraction / 0.25f)) * GetDayLengthInSeconds();
-
-            double secondsToSeasonEnd = seasonEnd + dayStartFractionLength - pickedTimeSeconds;
+            float dayStart = DayStartFraction();
+            double morningOffset = dayStart * (1f - ((0.25f - GetDayFractionForSeasonChange()) * dayStart / 0.25f)) * dayLength;
+            double cursor = pickedTimeSeconds;
             double secondsToGrow = 0d;
-            float growthMultiplier = GetPlantsGrowthMultiplier(season);
-            do
+            while (secondsLeft > 0d)
             {
-                double timeInSeasonLeft = growthMultiplier == 0 ? secondsToSeasonEnd : Math.Min(secondsLeft / growthMultiplier, secondsToSeasonEnd);
+                startDay += GetDaysInSeason(season);
+                double seasonEnd = GetFirstWorldDay(startDay) * dayLength + morningOffset;
+                double available = Math.Max(0d, seasonEnd - cursor);
+                float growthMultiplier = GetPlantsGrowthMultiplier(season);
+                if (growthMultiplier > 0f && secondsLeft <= available * growthMultiplier)
+                    return secondsToGrow + secondsLeft / growthMultiplier;
 
-                secondsToGrow += timeInSeasonLeft;
-                secondsLeft -= timeInSeasonLeft * growthMultiplier;
-
+                secondsToGrow += available;
+                secondsLeft -= available * growthMultiplier;
+                cursor = seasonEnd;
                 season = GetNextSeason(season);
-                growthMultiplier = GetPlantsGrowthMultiplier(season);
-
-                secondsToSeasonEnd = GetDaysInSeason(season) * GetDayLengthInSeconds();
-
-            } while (secondsLeft > 0);
+            }
 
             return secondsToGrow;
         }
@@ -1822,6 +1831,7 @@ namespace Seasons
         {
             SeasonFuzzyTimer.Invalidate();
             WorldInitialized = false;
+            SeasonCalendar.Reset();
             _pendingSeasonChange = 0;
             cacheRevision.AssignValueSafe(0u);
             currentSeasonDay.AssignValueSafe(0);
@@ -1851,7 +1861,7 @@ namespace Seasons
                 if (UseTextureControllers())
                     texturesVariants.PrepareSeasonChange();
                 seasonState.StartSeasonChangeCore(enteredWinter
-                    ? (int?)(seasonState.GetCurrentWorldDay() - seasonState.m_day + 1)
+                    ? (int?)seasonState.GetCurrentSeasonStartWorldDay()
                     : null);
             }
             else if (dayChanged)

@@ -31,7 +31,8 @@ namespace Seasons
             return pickable.m_nview 
                 && pickable.m_nview.IsValid() 
                 && seasonState.GetCurrentSeason() == Season.Winter
-                && Mathf.Abs(pickable.m_nview.GetZDO().GetInt(SeasonsVars.s_cropSurvivedWinterDayHash, 0) - seasonState.GetCurrentWorldDay()) <= seasonState.GetDaysInSeason();
+                && Mathf.Abs(seasonState.GetCalendarDay(pickable.m_nview.GetZDO().GetInt(SeasonsVars.s_cropSurvivedWinterDayHash, 0))
+                    - seasonState.GetCurrentCalendarDay()) <= seasonState.GetDaysInSeason();
         }
 
         public static bool IsFreezingToDeath(this Pickable pickable)

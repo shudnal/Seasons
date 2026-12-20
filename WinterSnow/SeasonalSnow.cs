@@ -390,13 +390,17 @@ namespace Seasons
 
                 seasonalSnowEnvironmentDuration = Math.Max(1L, EnvMan.instance.m_environmentDuration);
 
-                double seasonElapsed = Math.Max(0d,
-                    seasonState.GetTotalSeconds() - seasonState.GetStartOfCurrentSeason());
+                double now = seasonState.GetTotalSeconds();
+                long dayLength = seasonState.GetDayLengthInSeconds();
+                int startDay = seasonState.GetCurrentSeasonStartCalendarDay((int)(now / dayLength));
+                int firstWorldDay = seasonState.GetFirstWorldDay(startDay);
+                int endWorldDay = seasonState.GetFirstWorldDay(startDay + seasonState.GetDaysInSeason(Season.Winter));
+                double seasonElapsed = Math.Max(0d, now - firstWorldDay * dayLength);
 
                 seasonalSnowTimelineStartSeconds = Math.Max(0d,
                     ZNet.instance.GetTimeSeconds() - seasonElapsed);
                 seasonalSnowTimelineEndSeconds = seasonalSnowTimelineStartSeconds
-                    + seasonState.GetSecondsInSeason(Season.Winter);
+                    + (endWorldDay - firstWorldDay) * dayLength;
 
                 seasonalSnowFirstEnvironmentPeriod =
                     (long)Math.Floor(seasonalSnowTimelineStartSeconds / seasonalSnowEnvironmentDuration);

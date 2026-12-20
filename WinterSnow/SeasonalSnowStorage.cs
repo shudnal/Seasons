@@ -34,19 +34,7 @@ namespace Seasons
             internal bool AppliesTo(long epoch) => Present && (Epoch == MissingEpoch || Epoch == epoch);
         }
 
-        // Read the calendar clock once: realtime seasons must not get a different
-        // millisecond epoch from two DateTime reads while rounding a day boundary.
-        internal static long CurrentWinterEpoch
-        {
-            get
-            {
-                double dayLength = seasonState.GetDayLengthInSeconds();
-                double startOfDay = Math.Floor(seasonState.GetTotalSeconds() / dayLength) * dayLength;
-                double start = startOfDay - (seasonState.GetCurrentDay() -
-                    (seasonState.IsPendingSeasonChange() ? 0 : 1)) * dayLength;
-                return (long)Math.Round(Math.Max(0d, start) * 1000d);
-            }
-        }
+        internal static long CurrentWinterEpoch => ToTimestamp(seasonState.GetStartOfCurrentSeason());
 
         internal static long ToTimestamp(double seconds) => (long)Math.Round(Math.Max(0d, seconds) * 1000d);
         internal static double FromTimestamp(long timestamp) => Math.Max(0L, timestamp) / 1000d;
