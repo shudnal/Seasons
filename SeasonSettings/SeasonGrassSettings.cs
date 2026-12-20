@@ -143,7 +143,7 @@ namespace Seasons
         public SeasonGrass GetGrassSettings(int day)
         {
             // Grass controlled only after first spring
-            if (seasonState.GetCurrentWorldDay() > seasonState.GetDaysInSeason(Season.Spring))
+            if (seasonState.GetCurrentCalendarDay() > seasonState.GetDaysInSeason(Season.Spring))
             {
                 List<SeasonGrass> seasonDays = GetSeasonGrass(seasonState.GetCurrentSeason());
                 for (int i = 0; i < seasonDays.Count; i++)

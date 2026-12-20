@@ -325,20 +325,24 @@ namespace Seasons
                     return;
 
                 double timeSeconds = seasonState.GetTotalSeconds();
-                double seasonStart = seasonState.GetStartOfCurrentSeason();
+                long dayLength = seasonState.GetDayLengthInSeconds();
+                int startDay = seasonState.GetCurrentSeasonStartCalendarDay((int)(timeSeconds / dayLength));
                 Season season = seasonState.GetCurrentSeason();
                 double rescaledResult = 0d;
 
-                do
+                while (__result > 0d)
                 {
-                    rescaledResult += (timeSeconds - seasonStart >= __result ? __result : timeSeconds - seasonStart) * seasonState.GetPlantsGrowthMultiplier(season);
+                    double seasonStart = seasonState.GetFirstWorldDay(startDay) * dayLength;
+                    double available = timeSeconds - seasonStart;
+                    rescaledResult += Math.Min(available, __result) * seasonState.GetPlantsGrowthMultiplier(season);
+                    __result -= available;
+                    if (__result <= 0d)
+                        break;
 
-                    __result -= timeSeconds - seasonStart;
                     timeSeconds = seasonStart;
                     season = seasonState.GetPreviousSeason(season);
-                    seasonStart -= seasonState.GetDaysInSeason(season) * seasonState.GetDayLengthInSeconds();
-
-                } while (__result > 0);
+                    startDay -= seasonState.GetDaysInSeason(season);
+                }
 
                 __result = rescaledResult;
             }

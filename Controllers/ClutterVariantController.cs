@@ -625,7 +625,7 @@ namespace Seasons
 
         private int GetCurrentMainVariant()
         {
-            double factor = GetVariantFactor(seasonState.GetCurrentWorldDay() / 2);
+            double factor = GetVariantFactor(seasonState.GetCurrentCalendarDay() / 2);
             if (factor < -0.5)
                 return 0;
             else if (factor < 0)

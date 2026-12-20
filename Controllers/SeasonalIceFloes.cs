@@ -974,7 +974,7 @@ namespace Seasons
             {
                 UnityEngine.Random.InitState(WorldGenerator.instance.GetSeed() + current.Zone.x * 4271 +
                     current.Zone.y * 9187 + (current.Shore ? shoreIcePrefab : s_iceFloePrefab) +
-                    (SeasonState.IsActive ? seasonState.GetCurrentWorldDay() : 0));
+                    (SeasonState.IsActive ? seasonState.GetCurrentCalendarDay() : 0));
                 current.Remaining = current.Shore
                     ? UnityEngine.Random.Range((int)shoreVegetation.m_min, (int)shoreVegetation.m_max + 1)
                     : UnityEngine.Random.Range((int)SeasonalIceFloeSettings.AmountPerZone.x,
