@@ -383,8 +383,8 @@ namespace Seasons
         private void AppendRefreshDiagnostics(StringBuilder text, SnowPiece state)
         {
             SnowGeometryDiagnostics trace = state.Region?.Diagnostics;
-            DiagnosticLine(text, "Cover checks: region={0} piece={1} | piece cover hints={2}",
-                state.Region?.DiagnosticCoverChecks ?? 0L, state.DiagnosticCoverChecks, state.DiagnosticCoverHints);
+            DiagnosticLine(text, "Cover checks: region={0} piece={1}",
+                state.Region?.DiagnosticCoverChecks ?? 0L, state.DiagnosticCoverChecks);
             if (trace == null)
                 DiagnosticLine(text, "Geometry events: none observed");
             else

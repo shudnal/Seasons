@@ -130,6 +130,9 @@ namespace Seasons
             Winter.replace.Add(new SeasonBiomeEnvironment.EnvironmentReplace("Heath clear", "Heath clear Winter"));
             Winter.replace.Add(new SeasonBiomeEnvironment.EnvironmentReplace("Snow", "Snow Winter"));
             Winter.replace.Add(new SeasonBiomeEnvironment.EnvironmentReplace("SnowStorm", "SnowStorm Winter"));
+            Winter.replace.Add(new SeasonBiomeEnvironment.EnvironmentReplace("Twilight_Clear", "Twilight_Clear Winter"));
+            Winter.replace.Add(new SeasonBiomeEnvironment.EnvironmentReplace("Twilight_Snow", "Twilight_Snow Winter"));
+            Winter.replace.Add(new SeasonBiomeEnvironment.EnvironmentReplace("Twilight_SnowStorm", "Twilight_SnowStorm Winter"));
 
             Winter.add.Add(new SeasonBiomeEnvironment.EnvironmentAdd("Black forest", new EnvEntry { m_environment = "Snow", m_weight = 0.1f }));
             Winter.add.Add(new SeasonBiomeEnvironment.EnvironmentAdd("Mountain", new EnvEntry { m_environment = "Twilight_Snow", m_weight = 1.0f }));

@@ -104,6 +104,7 @@
     <Compile Include="SeasonSettings\SeasonSettingsFile.cs" />
     <Compile Include="SeasonState\SeasonStatePatches.cs" />
     <Compile Include="SeasonState\EnvManPatches.cs" />
+    <Compile Include="SeasonState\SeasonCalendar.cs" />
     <Compile Include="SeasonState\SeasonState.cs" />
     <Compile Include="SeasonState\SeasonalTorchOverrides.cs" />
     <Compile Include="SeasonSettings\SeasonStats.cs" />
@@ -116,6 +117,7 @@
     <Compile Include="Controllers\PrefabVariantController.cs" />
     <Compile Include="Controllers\ZoneSystemVariantController.cs" />
     <Compile Include="Controllers\SeasonalIceFloeSettings.cs" />
+    <Compile Include="Controllers\SeasonalShoreIceSettings.cs" />
     <Compile Include="Controllers\SeasonalIceFloes.cs" />
     <Compile Include="Controllers\SeasonalIceFloeWaves.cs" />
     <Compile Include="Controllers\SeasonalIceFloeDispatch.cs" />

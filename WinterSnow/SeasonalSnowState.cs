@@ -63,7 +63,6 @@ namespace Seasons
             internal bool HaveOrigin;
             internal bool GeometryCaptured;
             internal SnowValueDiagnostics ValueDiagnostics;
-            internal int DiagnosticCoverHints;
             internal long DiagnosticCoverChecks;
             internal int GeometryRevision = -1;
             internal bool Simulates;

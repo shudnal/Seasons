@@ -467,12 +467,14 @@ namespace Seasons
 
         public static List<SeasonEnvironment> GetDefaultCustomEnvironments()
         {
+            const string winterAmbientOcclusionColor = "#0C1C2CFF";
             return new List<SeasonEnvironment>()
             {
                 new SeasonEnvironment
                 {
                     m_name = "Clear Winter",
                     m_cloneFrom = "Clear",
+                    m_ambientOcclusionColor = winterAmbientOcclusionColor,
                     m_isCold = true,
                     m_isColdAtNight = true
                 },
@@ -487,6 +489,7 @@ namespace Seasons
                 {
                     m_name = "Misty Winter",
                     m_cloneFrom = "Misty",
+                    m_ambientOcclusionColor = winterAmbientOcclusionColor,
                     m_isCold = true,
                     m_isColdAtNight = true
                 },
@@ -501,6 +504,7 @@ namespace Seasons
                 {
                     m_name = "DeepForest Mist Winter",
                     m_cloneFrom = "DeepForest Mist",
+                    m_ambientOcclusionColor = winterAmbientOcclusionColor,
                     m_isCold = true,
                     m_isColdAtNight = true
                 },
@@ -515,6 +519,7 @@ namespace Seasons
                 {
                     m_name = "Rain Winter",
                     m_cloneFrom = "Rain",
+                    m_ambientOcclusionColor = winterAmbientOcclusionColor,
                     m_isWet = true,
                     m_isFreezingAtNight = true,
                     m_isCold = true,
@@ -528,6 +533,7 @@ namespace Seasons
                 {
                     m_name = "LightRain Winter",
                     m_cloneFrom = "LightRain",
+                    m_ambientOcclusionColor = winterAmbientOcclusionColor,
                     m_isWet = true,
                     m_isCold = true,
                     m_isColdAtNight = true,
@@ -540,6 +546,7 @@ namespace Seasons
                 {
                     m_name = "ThunderStorm Winter",
                     m_cloneFrom = "ThunderStorm",
+                    m_ambientOcclusionColor = winterAmbientOcclusionColor,
                     m_isWet = true,
                     m_isCold = true,
                     m_isFreezing = true,
@@ -563,6 +570,7 @@ namespace Seasons
                 {
                     m_name = "SwampRain Winter",
                     m_cloneFrom = "SwampRain",
+                    m_ambientOcclusionColor = winterAmbientOcclusionColor,
                     m_isWet = true,
                     m_isCold = true,
                     m_isColdAtNight = true,
@@ -584,6 +592,7 @@ namespace Seasons
                 {
                     m_name = "Mistlands_clear Winter",
                     m_cloneFrom = "Mistlands_clear",
+                    m_ambientOcclusionColor = winterAmbientOcclusionColor,
                     m_isCold = true,
                     m_isColdAtNight = true,
                 },
@@ -598,6 +607,7 @@ namespace Seasons
                 {
                     m_name = "Mistlands_rain Winter",
                     m_cloneFrom = "Mistlands_rain",
+                    m_ambientOcclusionColor = winterAmbientOcclusionColor,
                     m_isWet = true,
                     m_isCold = true,
                     m_isColdAtNight = true,
@@ -611,6 +621,7 @@ namespace Seasons
                 {
                     m_name = "Mistlands_thunder Winter",
                     m_cloneFrom = "Mistlands_thunder",
+                    m_ambientOcclusionColor = winterAmbientOcclusionColor,
                     m_isWet = true,
                     m_isCold = true,
                     m_isColdAtNight = true,
@@ -625,6 +636,7 @@ namespace Seasons
                 {
                     m_name = "Darklands_dark Winter",
                     m_cloneFrom = "Darklands_dark",
+                    m_ambientOcclusionColor = winterAmbientOcclusionColor,
                     m_isCold = true,
                     m_isColdAtNight = true,
                     m_isFreezingAtNight = true,
@@ -640,6 +652,7 @@ namespace Seasons
                 {
                     m_name = "Heath clear Winter",
                     m_cloneFrom = "Heath clear",
+                    m_ambientOcclusionColor = winterAmbientOcclusionColor,
                     m_isCold = true,
                     m_isColdAtNight = true
                 },
@@ -673,6 +686,7 @@ namespace Seasons
                 {
                     m_name = "Snow Winter",
                     m_cloneFrom = "Snow",
+                    m_ambientOcclusionColor = winterAmbientOcclusionColor,
                     m_snowBuildup = 0.2f,
                     m_isFreezing = true,
                 },
@@ -680,10 +694,41 @@ namespace Seasons
                 {
                     m_name = "SnowStorm Winter",
                     m_cloneFrom = "SnowStorm",
+                    m_ambientOcclusionColor = winterAmbientOcclusionColor,
                     m_snowBuildup = 0.4f,
                     m_isFreezing = true,
                     m_isColdAtNight = true,
-               }
+                },
+                new SeasonEnvironment
+                {
+                    m_name = "Twilight_Clear Winter",
+                    m_cloneFrom = "Twilight_Clear",
+                    m_ambientOcclusionColor = winterAmbientOcclusionColor,
+                    m_isFreezing = true,
+                    m_isFreezingAtNight = true,
+                    m_isCold = true,
+                    m_isColdAtNight = true
+                },
+                new SeasonEnvironment
+                {
+                    m_name = "Twilight_Snow Winter",
+                    m_cloneFrom = "Twilight_Snow",
+                    m_ambientOcclusionColor = winterAmbientOcclusionColor,
+                    m_isFreezing = true,
+                    m_isFreezingAtNight = true,
+                    m_isCold = true,
+                    m_isColdAtNight = true
+                },
+                new SeasonEnvironment
+                {
+                    m_name = "Twilight_SnowStorm Winter",
+                    m_cloneFrom = "Twilight_SnowStorm",
+                    m_ambientOcclusionColor = winterAmbientOcclusionColor,
+                    m_isFreezing = true,
+                    m_isFreezingAtNight = true,
+                    m_isCold = true,
+                    m_isColdAtNight = true
+                }
             };
         }
 
