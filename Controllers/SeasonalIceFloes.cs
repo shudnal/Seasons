@@ -22,6 +22,7 @@ namespace Seasons
         private static readonly int shoreIcePrefab = ShoreIceName.GetStableHashCode();
         private static ZoneSystem.ZoneVegetation shoreVegetation;
         private static float shoreMaxCornerDepth;
+        private static float calmWaterDepth;
         private const Heightmap.Biome InlandExcludedBiomes = Heightmap.Biome.DeepNorth | Heightmap.Biome.AshLands;
 
         // Read native sector lists in place. No full-sector snapshot is hidden in a work item.
@@ -153,6 +154,7 @@ namespace Seasons
 
         internal static void Reset()
         {
+            SetCalmWaterDepth(0f);
             SeasonalIceFloeWaves.Reset();
             SeasonalIceFloeWater.ResetWorld();
             if (driver)
@@ -199,6 +201,7 @@ namespace Seasons
                 Reset();
                 world = ZoneSystem.instance;
                 zonePrefab = Utils.GetPrefabName(world.m_zoneCtrlPrefab).GetStableHashCode();
+                UpdateShoreWaves();
             }
             return true;
         }
@@ -214,6 +217,84 @@ namespace Seasons
             Vector2 range = inlandShoreIceInWinterDays.Value;
             return (int)range.x <= day && day <= (int)range.y;
         }
+
+        // The whole winter uses the deepest shore ice setting, even outside the placement days.
+        internal static void UpdateShoreWaves(bool refreshMaterials = true) =>
+            SetCalmWaterDepth(SeasonState.WorldInitialized && SeasonState.IsActive &&
+                enableInlandShoreIce.Value && seasonState.GetCurrentSeason() == Season.Winter
+                ? SeasonalShoreIceSettings.WinterWaveDepth : 0f, refreshMaterials);
+
+        private static void SetCalmWaterDepth(float depth, bool refreshMaterials = true)
+        {
+            if (calmWaterDepth == depth)
+                return;
+
+            calmWaterDepth = depth;
+            bool render = refreshMaterials && UseTextureControllers();
+            foreach (WaterVolume water in WaterVolume.Instances)
+                RefreshWaterDepth(water, render);
+        }
+
+        private static void RefreshWaterDepth(WaterVolume water, bool refreshMaterial)
+        {
+            if (!water.didStart || !water.m_heightmap || water.m_forceDepth >= 0f)
+                return;
+
+            // DetectWaterDepth only sets the shortcut when all four corners match.
+            water.m_oneDepth = -1f;
+            water.DetectWaterDepth();
+            if (refreshMaterial && water.m_waterSurface)
+                water.SetupMaterial();
+        }
+
+        internal static void OnWaterActivationChanged(WaterVolume water)
+        {
+            // Start handles the initial load. A disabled volume misses seasonal updates.
+            if (calmWaterDepth > 0f)
+                RefreshWaterDepth(water, refreshMaterial: false);
+        }
+
+        [HarmonyPatch(typeof(WaterVolume), nameof(WaterVolume.DetectWaterDepth))]
+        private static class WaterVolume_DetectWaterDepth_ShoreIce
+        {
+            private static void Postfix(WaterVolume __instance)
+            {
+                if (calmWaterDepth <= 0f || !__instance.isActiveAndEnabled || __instance.m_forceDepth >= 0f)
+                    return;
+
+                Heightmap terrain = __instance.m_heightmap;
+                if (!terrain || terrain.HaveBiome(InlandExcludedBiomes))
+                    return;
+
+                // The normalized value saturates at 10 m. Compare the original meters so
+                // even a 10 m setting leaves deeper water alone. Never change the heightmap.
+                float[] meters = terrain.GetOceanDepth();
+                float[] depth = __instance.m_normalizedDepth;
+                bool changed = false;
+                for (int i = 0; i < 4; i++)
+                {
+                    if (meters[i] <= 0f || meters[i] > calmWaterDepth)
+                        continue;
+                    if (!changed && IsPolarWater(terrain.m_bounds))
+                        return;
+                    depth[i] = 0f;
+                    changed = true;
+                }
+                if (changed)
+                    __instance.m_oneDepth = depth[0] == 0f && depth[1] == 0f && depth[2] == 0f && depth[3] == 0f ? 0f : -1f;
+            }
+        }
+
+        // A polar sea tile can have Ocean at every corner. Leave boundary tiles intact.
+        private static bool IsPolarWater(Bounds bounds)
+        {
+            Vector3 min = bounds.min, max = bounds.max;
+            return IsPolarRegion(min.x, min.z) || IsPolarRegion(min.x, max.z) ||
+                   IsPolarRegion(max.x, min.z) || IsPolarRegion(max.x, max.z);
+        }
+
+        private static bool IsPolarRegion(float x, float z) =>
+            WorldGenerator.IsAshlands(x, z) || WorldGenerator.IsDeepnorth(x, z);
 
         private static bool PlacementSeason() => OceanPlacementSeason() || ShorePlacementSeason();
         internal static bool RuntimeWanted => world == ZoneSystem.instance && policyKnown && oceanWanted;
@@ -1010,8 +1091,7 @@ namespace Seasons
         // The geographic Deep North boundary includes water classified as Ocean.
         private static bool IsOutsideSeasonalIceArea(Vector3 point) =>
             IsBeyondWorldEdge(point, FrozenWaterEdgeOffset) ||
-            WorldGenerator.IsAshlands(point.x, point.z) ||
-            WorldGenerator.IsDeepnorth(point.x, point.z);
+            IsPolarRegion(point.x, point.z);
 
         private static CandidateResult PlaceCandidateWithRandom(ZoneWork current)
         {

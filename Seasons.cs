@@ -757,7 +757,7 @@ namespace Seasons
             iceFloesInWinterDays = serverConfig("Season - Winter ocean", "Fill the water with ice floes at given days from to", defaultValue: new Vector2(4f, 10f),
                 new ConfigDescription("Inclusive winter-day range for seasonal floes. Outside this interval the server removes them.", new SeasonalIceFloeSettings.WinterDayRange()));
             enableInlandShoreIce = serverConfig("Season - Winter ocean", "Enable inland shore ice in winter", defaultValue: true,
-                "Place seasonal shore ice on inland and shallow water. Depth progression and height offsets are configured in Seasonal shore ice.json. Native Deep North ice is unchanged.");
+                "Place shore ice on inland and shallow water. Reduce waves in shallow water all winter, even outside the ice placement period. Set depths and height offsets in Seasonal shore ice.json. The Deep North and the Ashlands are unaffected.");
             inlandShoreIceInWinterDays = serverConfig("Season - Winter ocean", "Fill inland water with shore ice at given days from to", defaultValue: new Vector2(1f, 10f),
                 new ConfigDescription("Inclusive winter-day range for inland shore ice. Shore ice is removed when water freezes completely or the interval ends.", new SeasonalIceFloeSettings.WinterDayRange(new Vector2(1f, 10f))));
             iceFloesHealth = serverConfig("Season - Winter ocean", "Health of ice floes", defaultValue: 20f,

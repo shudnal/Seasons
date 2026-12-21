@@ -721,6 +721,8 @@ namespace Seasons
             waterStateInitialized = true;
 
             CheckZDODatabase();
+            // UpdateWater uploads the new corner depths in the same pass as the ice settings.
+            SeasonalIceFloes.UpdateShoreWaves(refreshMaterials: false);
 
             foreach (KeyValuePair<WaterVolume, WaterState> waterState in waterStates)
                 UpdateWater(waterState.Key, waterState.Value);
@@ -1414,6 +1416,7 @@ namespace Seasons
         [HarmonyPriority(Priority.Last)]
         private static void Postfix(WaterVolume __instance)
         {
+            SeasonalIceFloes.OnWaterActivationChanged(__instance);
             if (!UseTextureControllers() || !SeasonState.IsActive)
                 return;
 
@@ -1430,6 +1433,7 @@ namespace Seasons
         [HarmonyPriority(Priority.Last)]
         private static void Postfix(WaterVolume __instance)
         {
+            SeasonalIceFloes.OnWaterActivationChanged(__instance);
             // Restore tracked instances even if the current seasonal policy is disabled.
             if (waterStates.TryGetValue(__instance, out WaterState state))
                 UpdateWater(__instance, state, revertState: true);

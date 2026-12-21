@@ -29,15 +29,19 @@ namespace Seasons
             public float groundOffset = -0.9f;
             public float innerSwampGroundOffset = -1.5f;
 
-            internal void Validate()
+            internal float ValidateAndGetMaxDepth()
             {
                 if (maxCornerDepthByDay == null || maxCornerDepthByDay.Length == 0)
                     throw new ArgumentException("At least one shore ice depth key is required.");
 
+                float maximum = 0f;
                 foreach (DepthKey key in maxCornerDepthByDay)
+                {
                     if (key == null || key.day < 1 || key.day > 10000 ||
                         float.IsNaN(key.depth) || key.depth < 0f || key.depth > 10f)
                         throw new ArgumentException("Shore ice depth keys require a day from 1 to 10000 and a depth from 0 to 10 meters.");
+                    maximum = Mathf.Max(maximum, key.depth);
+                }
 
                 Array.Sort(maxCornerDepthByDay, (a, b) => a.day.CompareTo(b.day));
                 for (int i = 1; i < maxCornerDepthByDay.Length; ++i)
@@ -47,10 +51,13 @@ namespace Seasons
                 if (float.IsNaN(groundOffset) || float.IsInfinity(groundOffset) ||
                     float.IsNaN(innerSwampGroundOffset) || float.IsInfinity(innerSwampGroundOffset))
                     throw new ArgumentException("Shore ice height offsets must be finite.");
+
+                return maximum;
             }
         }
 
         private static Configuration current = new Configuration();
+        internal static float WinterWaveDepth { get; private set; } = current.ValidateAndGetMaxDepth();
         private static int cachedDay = int.MinValue;
         private static float cachedDepth;
 
@@ -96,7 +103,7 @@ namespace Seasons
                         TypeNameHandling = TypeNameHandling.None,
                         MaxDepth = 16
                     });
-                settings.Validate();
+                WinterWaveDepth = settings.ValidateAndGetMaxDepth();
             }
             catch (Exception exception)
             {
@@ -107,6 +114,7 @@ namespace Seasons
             current = settings;
             cachedDay = int.MinValue;
             SeasonalIceFloes.ReconcilePolicy();
+            SeasonalIceFloes.UpdateShoreWaves();
             LogInfo(string.IsNullOrWhiteSpace(seasonalShoreIceJSON.Value)
                 ? "Seasonal shore ice settings loaded defaults" : "Seasonal shore ice settings updated");
         }

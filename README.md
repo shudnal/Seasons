@@ -613,6 +613,20 @@ Vanilla winter colors made by interpolating original biome color to "#FAFAFF" pr
 * Black forest has Swamp color in Fall to get effect of wet dirt ground
 * Plains has Meadows color in Spring to get effect of blooming surroundings
 
+## Shallow water and shore ice
+
+In winter, ice crystals form in shallow water and reduce wave height near the
+shore. As temperatures drop, shore ice gradually spreads into deeper water.
+
+Shallow water stays calm all winter, even before ice appears. In
+`Seasonal shore ice.json`, the highest value of `maxCornerDepthByDay` sets
+the depth limit for calm water (5 m by default). The daily values control
+how far the ice spreads. Waves in the Deep North and the Ashlands are
+unaffected.
+
+Turn off `Enable inland shore ice in winter` to disable both shore ice and
+the reduction in wave height.
+
 ## Frozen ocean sliding
 
 Run steadily on seasonal ice for 2 seconds, then continue running for 2 seconds
